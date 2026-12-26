@@ -1,0 +1,8 @@
+{
+ "private": true,
+ "name": "aucorsiva",
+ "type": "module",
+ "engines": {
+  "node": "22.x"
+ }
+}
