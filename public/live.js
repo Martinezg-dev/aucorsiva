@@ -45,6 +45,7 @@ const Live = (() => {
       if (!bus && !u.length) continue;
       const here = bus && bus.m !== null ? bus.m : null, s0 = here === null ? null : secAt(p, here), next = here === null ? -1 : p.at.findIndex(m => m > here + 15);
       if (bus) { bus.p = p; bus.next = next; bus.times = []; }
+      let floor = 0, from = here; // ninguna llegada puede exigir al autobús ir más rápido de lo posible
       p.stops.forEach((stop, i) => {
         if (here !== null && (next < 0 || i < next)) return; const a = u.findLast(x => x[0] - 1 <= i), z = u.find(x => x[0] - 1 >= i); let t;
         const T = j => p.t[j]; if (a && a[0] - 1 >= p.t.length || z && z[0] - 1 >= p.t.length) return;
@@ -52,7 +53,9 @@ const Live = (() => {
         else if (z) { if (s0 !== null) { const g = T(z[0] - 1) - s0; t = g > 0 ? now + (z[1] - now) * Math.max(0, T(i) - s0) / g : z[1]; } else t = z[1] - (T(z[0] - 1) - T(i)); }
         else if (a) t = a[1] + T(i) - T(a[0] - 1);
         else if (s0 !== null) t = bus.ts + T(i) - s0; else return;
-        t = Math.max(t, now - 20); if (bus) bus.times.push([i, t]);
+        const raw = t;
+        if (here !== null) { const d = p.at[i] - here, plan = p.t[i] - s0, v = d < 800 ? 8 : Math.max(8, Math.min(22, plan > 0 ? 1.3 * d / plan : 8)); t = Math.max(t, bus.ts + d / v, floor + (p.at[i] - from) / 22); floor = t; from = p.at[i]; }
+        t = Math.max(t, now - 20); if (bus) bus.times.push([i, t, raw, u.some(x => x[0] - 1 === i)]);
         if (stop < 0 || i === p.stops.length - 1 || t > now + 5400) return;
         const k = stop + "|" + p.line + "|" + p.dir; if (!arr.has(k)) arr.set(k, []);
         arr.get(k).push({ t, bus, trip, away: bus && here !== null ? i - next : null, occ: bus?.occ ?? null });
@@ -73,7 +76,7 @@ const Live = (() => {
     clearTimeout(timer); if (document.hidden) return;
     try { const r = await fetch(url, { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(9000) }); if (!r.ok) throw new Error("HTTP " + r.status); const d = await r.json(); if (!Array.isArray(d.v) || !Array.isArray(d.u) || !Array.isArray(d.a) || !(d.t > 1.7e9)) throw new Error("formato"); read(d, Date.now() / 1000); fails = 0; cb(true); }
     catch { fails++; cb(false); }
-    timer = setTimeout(() => poll(cb), Math.min(60000, 10000 * 1.6 ** Math.min(fails, 4)));
+    timer = setTimeout(() => poll(cb), Math.min(60000, 6000 * 1.8 ** Math.min(fails, 4)));
   }
   return { read, metres, pats, main, fresh, get state() { return S; }, get on() { return url !== null; }, get failed() { return fails > 0; },
     at: (stop, line, dir) => S.arr.get(stop + "|" + line + "|" + dir) ?? [],

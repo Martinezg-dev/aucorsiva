@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Precisión del directo</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="view">
+  <p><a href="./">Volver a la app</a></p>
+  <h1 class="title">Precisión del directo</h1>
+  <p>Compara cada previsión con el momento en que el autobús alcanza la parada, según su propia posición. Deja esta página abierta: necesita unos minutos para reunir datos.</p>
+  <p class="s gap" id="state">Conectando…</p>
+  <div class="card pad gap"><table class="days"><thead><tr><th>Cuando faltaba</th><td>Datos</td><td>Error</td><td>≤1 min</td><td>≤2 min</td></tr></thead><tbody id="rows"></tbody></table></div>
+  <p class="s gap">«Error» es la diferencia típica entre lo previsto y la llegada real. Las otras dos columnas dicen cuántas veces se acertó con ese margen.</p>
+  <details class="gap"><summary>Datos completos</summary><pre class="s" id="raw"></pre></details>
+</main>
+<script src="data.js"></script>
+<script src="urban.js"></script>
+<script src="engine.js"></script>
+<script src="net.js"></script>
+<script src="rt.js"></script>
+<script src="live.js"></script>
+<script src="medir.js"></script>
+</body>
+</html>
