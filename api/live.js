@@ -2,7 +2,7 @@
 // Hace falta porque Aucorsa no permite leerlo directamente desde el navegador. No recibe parámetros,
 // no guarda nada y solo consulta estas tres direcciones fijas. Las matrículas nunca salen de aquí.
 const BASE = "https://api.aucorsa.es/GTFSRTapi/api/";
-const TTL = 8000, TIMEOUT = 6000, MAX_BYTES = 3_000_000;
+const TTL = 4000, TIMEOUT = 6000, MAX_BYTES = 3_000_000;
 
 // Lector mínimo de protobuf. Esquema: número de campo -> [nombre, tipo o submensaje, repetido]
 const TR = { 1: ["translation", { 1: ["text", "s"] }, 1] };
@@ -65,8 +65,10 @@ async function feed(name) {
   catch { return JSON.parse(new TextDecoder().decode(await get(BASE + name + "/debug"))); }
 }
 let cache = null, busy = null;
+let al0 = null, alAt = 0; // los avisos cambian poco: se piden una vez por minuto
+async function alerts() { if (Date.now() - alAt > 60000) { alAt = Date.now(); al0 = await feed("alert").catch(() => al0); } return al0; }
 async function load() {
-  const [vp, tu, al] = await Promise.all([feed("vehicleposition"), feed("tripupdate"), feed("alert").catch(() => null)]);
+  const [vp, tu, al] = await Promise.all([feed("vehicleposition"), feed("tripupdate"), alerts()]);
   return JSON.stringify(trim(vp, tu, al));
 }
 export default async function handler(req, res) {
@@ -74,6 +76,6 @@ export default async function handler(req, res) {
   if (req.method !== "GET" && req.method !== "HEAD") { res.statusCode = 405; return res.end('{"error":"método no permitido"}'); }
   try {
     if (!cache || Date.now() - cache.at > TTL) { busy ||= load().then(body => { cache = { at: Date.now(), body }; }).finally(() => { busy = null; }); await busy; }
-    res.setHeader("Cache-Control", "public, max-age=0, s-maxage=8, stale-while-revalidate=10"); res.statusCode = 200; res.end(cache.body);
+    res.setHeader("Cache-Control", "public, max-age=0, s-maxage=4, stale-while-revalidate=4"); res.statusCode = 200; res.end(cache.body);
   } catch (e) { console.error("directo:", e?.message); res.setHeader("Cache-Control", "public, max-age=0, s-maxage=5"); res.statusCode = 502; res.end('{"error":"Aucorsa no responde"}'); }
 }
