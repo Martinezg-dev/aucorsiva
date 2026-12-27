@@ -11,7 +11,7 @@ App web para iPhone con las líneas de Aucorsa en directo y las del Consorcio se
 La app será pública para quien tenga la dirección. Tu saldo y tus favoritos se guardan solo en tu iPhone.
 
 ## Cómo funciona el directo
-`api/live.js` lee el servicio GTFS-Realtime oficial de Aucorsa (posiciones, llegadas y avisos), lo valida y lo entrega a la app cada 10 segundos. No recibe parámetros, no guarda nada y elimina las matrículas. Si Aucorsa falla, la app lo avisa y muestra el horario.
+`api/live.js` lee el servicio GTFS-Realtime oficial de Aucorsa (posiciones, llegadas y avisos), lo valida y lo entrega a la app cada pocos segundos. No recibe parámetros, no guarda nada y elimina las matrículas. Si Aucorsa falla, la app lo avisa y muestra el horario.
 
 ## Datos
 - Aucorsa: datos de Aucorsa vía el [Punto de Acceso Nacional](https://nap.transportes.gob.es/ConjuntoDato/Detail/1375), tratados por esta app. [Powered by MITRAMS](https://www.transportes.gob.es/). Horarios de aucorsa.es del 26/12/2026. Uso no comercial.
