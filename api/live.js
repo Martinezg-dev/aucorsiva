@@ -6,7 +6,7 @@ const TTL = 4000, TIMEOUT = 6000, MAX_BYTES = 3_000_000;
 
 // Lector mínimo de protobuf. Esquema: número de campo -> [nombre, tipo o submensaje, repetido]
 const TR = { 1: ["translation", { 1: ["text", "s"] }, 1] };
-const TRIP = { 1: ["tripId", "s"], 5: ["routeId", "s"] }, EVENT = { 2: ["time", "v"] };
+const TRIP = { 1: ["tripId", "s"], 4: ["scheduleRelationship", "v"], 5: ["routeId", "s"] }, EVENT = { 2: ["time", "v"] };
 const SCHEMA = {
   1: ["header", { 3: ["timestamp", "v"] }],
   2: ["entity", {
@@ -44,9 +44,12 @@ export function trim(vp, tu, al) {
     const o = typeof x.occupancyStatus === "number" ? x.occupancyStatus : OCC.indexOf(x.occupancyStatus);
     v.push([trip, route, +lat.toFixed(5), +lon.toFixed(5), num(x.position.odometer, 0, 1e6), ts, o >= 0 && o < OCC.length ? o : null]);
   }
-  for (const { tripUpdate: x } of (tu?.entity ?? []).slice(0, 1000)) {
+  // Se descartan los viajes cancelados, las paradas suprimidas y unas llegadas mucho más viejas que las posiciones.
+  const off = (r, n, s) => r === n || r === s, old = num(vp?.header?.timestamp, T0, T1) - num(tu?.header?.timestamp, T0, T1) > 180;
+  for (const { tripUpdate: x } of old ? [] : (tu?.entity ?? []).slice(0, 1000)) {
+    if (off(x?.trip?.scheduleRelationship, 3, "CANCELED")) continue;
     const trip = id(x?.trip?.tripId), route = id(x?.trip?.routeId); if (!trip || !route) continue;
-    const s = (x.stopTimeUpdate ?? []).slice(0, 120).map(y => [num(y.stopSequence, 1, 500), num(y.arrival?.time ?? y.departure?.time, T0, T1)]).filter(y => y[0] !== null && y[1] !== null);
+    const s = (x.stopTimeUpdate ?? []).slice(0, 120).filter(y => !off(y.scheduleRelationship, 1, "SKIPPED")).map(y => [num(y.stopSequence, 1, 500), num(y.arrival?.time ?? y.departure?.time, T0, T1)]).filter(y => y[0] !== null && y[1] !== null);
     if (s.length) u.push([trip, route, s]);
   }
   for (const { alert: x } of (al?.entity ?? []).slice(0, 60)) {
@@ -69,7 +72,7 @@ let al0 = null, alAt = 0; // los avisos cambian poco: se piden una vez por minut
 async function alerts() { if (Date.now() - alAt > 60000) { alAt = Date.now(); al0 = await feed("alert").catch(() => al0); } return al0; }
 async function load() {
   const [vp, tu, al] = await Promise.all([feed("vehicleposition"), feed("tripupdate"), alerts()]);
-  return JSON.stringify(trim(vp, tu, al));
+  return JSON.stringify({ n: Date.now(), ...trim(vp, tu, al) });
 }
 export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8"); res.setHeader("X-Content-Type-Options", "nosniff");
