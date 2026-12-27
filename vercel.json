@@ -7,6 +7,12 @@
  "regions": [
   "cdg1"
  ],
+ "rewrites": [
+  {
+   "source": "/mapa/:z(\\d+)/:x(\\d+)/:y(\\d+)",
+   "destination": "/api/tesela?z=:z&x=:x&y=:y"
+  }
+ ],
  "headers": [
   {
    "source": "/(.*)",

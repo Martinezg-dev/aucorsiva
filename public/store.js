@@ -3,7 +3,7 @@
 const Store = (() => {
   const KEY = "ribera.v1", TYPES = ["lectura", "recarga", "viaje"], MAX = 50000;
   const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
-  const blank = () => ({ favs: [], home: null, walk: 5, low: 300, log: [] });
+  const blank = () => ({ favs: [], home: null, walk: 5, low: 300, gps: null, log: [] });
   function clean(x) {
     const s = blank();
     if (!x || typeof x !== "object") return s;
@@ -12,6 +12,7 @@ const Store = (() => {
     if (typeof x.home === "string" && DATA.towns.some(t => t[0] === x.home)) s.home = x.home;
     if (int(x.walk, 0, 45)) s.walk = x.walk;
     if (int(x.low, 0, 5000)) s.low = x.low;
+    if (typeof x.gps === "boolean") s.gps = x.gps;
     if (Array.isArray(x.log)) for (const e of x.log.slice(-2000)) {
       if (!e || !TYPES.includes(e.type) || !int(e.t, 1.7e12, 4.1e12) || !int(e.amt, 0, MAX)) continue;
       const o = { t: e.t, type: e.type, amt: e.amt };

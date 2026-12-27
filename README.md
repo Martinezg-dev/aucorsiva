@@ -15,6 +15,7 @@ La app es pública para quien tenga la dirección. El saldo y las paradas favori
 ## Datos
 - Aucorsa: datos de Aucorsa vía el [Punto de Acceso Nacional](https://nap.transportes.gob.es/ConjuntoDato/Detail/1375), tratados por esta app. [Powered by MITRAMS](https://www.transportes.gob.es/). Horarios de aucorsa.es del 26/12/2026. Uso no comercial.
 - Consorcio: información proporcionada por el Portal de Datos Abiertos de la Red de Consorcios de Transporte de Andalucía (26/12/2026), válida hasta el 31/03/2027.
+- Calles: mapa base del Instituto Geográfico Nacional, CC BY 4.0 scne.es, servido por `api/tesela.js`.
 - Límites municipales: IGN. Río: Natural Earth.
 
 App independiente, sin relación con Aucorsa, el Consorcio, la Junta de Andalucía ni el Ministerio.

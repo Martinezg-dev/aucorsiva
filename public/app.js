@@ -244,9 +244,12 @@
     }
     d.replaceChildren(h("div", { class: "sbar" }, inp, h("button", { class: "b x", onclick: () => shut(d) }, "Cancelar")), res); fill(""); reveal(d); inp.focus();
   }
+  const noGps = e => toast(!Live.on ? "La ubicación funciona en la app instalada, no en esta vista previa." : e?.code === 1 ? "No tengo permiso para ver tu ubicación. Actívalo en los ajustes del móvil." : "No he podido encontrar tu ubicación. Prueba otra vez."); 
   function nearMe() {
-    const fail = e => toast(!Live.on ? "La ubicación funciona en la app instalada, no en esta vista previa." : e?.code === 1 ? "No tengo permiso para ver tu ubicación. Actívalo en los ajustes del móvil." : "No he podido encontrar tu ubicación. Prueba otra vez."); if (!navigator.geolocation) return fail();
-    try { navigator.geolocation.getCurrentPosition(g => { const me = { lat: g.coords.latitude, lon: g.coords.longitude }, l = [...N.places.keys()].map(i => [i, N.metres(me, N.places[i])]).sort((a, b) => a[1] - b[1]).slice(0, 8); if (l[0][1] > 15000) return toast("Estás lejos de las paradas de esta red"); sheet("Cerca de ti", (again = null, "Tu ubicación no sale del móvil"), h("ul", { class: "card list" }, l.map(([p, m]) => h("li", {}, h("button", { class: "item", onclick: () => { ui.place = p; shut($("sheet")); render(true); } }, icon("pin"), h("span", { class: "t" }, h("b", {}, N.places[p].name), h("small", {}, "líneas " + N.places[p].lines.map(i => N.lines[i].id).join(", "))), h("span", { class: "r num" }, Math.max(1, Math.round(m / 60)), h("i", {}, "min"))))))); }, fail, { timeout: 9000, maximumAge: 60000 }); } catch { fail(); }
+    if (!navigator.geolocation) return noGps(); try { navigator.geolocation.getCurrentPosition(g => nearSheet({ lat: g.coords.latitude, lon: g.coords.longitude }), noGps, { timeout: 9000, maximumAge: 60000 }); } catch { noGps(); }
+  }
+  function nearSheet(me) {
+    const l = [...N.places.keys()].map(i => [i, N.metres(me, N.places[i])]).sort((a, b) => a[1] - b[1]).slice(0, 8); if (l[0][1] > 15000) return toast("Estás lejos de las paradas de esta red"); sheet("Cerca de ti", (again = null, "Tu posición no se envía ni se guarda"), h("ul", { class: "card list" }, l.map(([p, m]) => h("li", {}, h("button", { class: "item", onclick: () => { ui.place = p; shut($("sheet")); go("salidas"); } }, icon("pin"), h("span", { class: "t" }, h("b", {}, N.places[p].name), h("small", {}, "líneas " + N.places[p].lines.map(i => N.lines[i].id).join(", "))), h("span", { class: "r num" }, Math.max(1, Math.round(m / 60)), h("i", {}, "min")))))));
   }
 
   function mapCtl() {
@@ -286,7 +289,7 @@
     const v = $("view"), f = document.activeElement?.id, y = top === true ? 0 : v.scrollTop, cl = v.querySelector(".chips")?.scrollLeft ?? 0; document.body.dataset.view = ui.view;
     v.replaceChildren(...views[ui.view]().flat().filter(Boolean)); v.scrollTop = y; const c = v.querySelector(".chips"); if (c) c.scrollLeft = cl;
     tabs(); tint(); if (top === true && !calm.matches && shown !== null) enter(v, Math.sign(Object.keys(TABS).indexOf(ui.view) - Object.keys(TABS).indexOf(shown))); const was = shown; shown = ui.view; edge();
-    const map = ui.view === "mapa" || innerWidth >= 960; BusMap.awake(map); if (map) mapCtl(); if (top === true && ui.view === "mapa" && !calm.matches && was !== "mapa") [...$("mapctl").children].forEach(e => e.animate([{ opacity: 0, transform: `translateY(${e.id === "mapfoot" ? 14 : -10}px)` }, { opacity: 1, transform: "none" }], { duration: 320, easing: SPRING })); pillTick(); if (f && !$("sheet").open && !$("search").open) $(f)?.focus({ preventScroll: true });
+    const map = ui.view === "mapa" || innerWidth >= 960; BusMap.awake(map); gps(); if (map) mapCtl(); if (top === true && ui.view === "mapa" && !calm.matches && was !== "mapa") [...$("mapctl").children].forEach(e => e.animate([{ opacity: 0, transform: `translateY(${e.id === "mapfoot" ? 14 : -10}px)` }, { opacity: 1, transform: "none" }], { duration: 320, easing: SPRING })); pillTick(); if (f && !$("sheet").open && !$("search").open) $(f)?.focus({ preventScroll: true });
   }
   let shown = null, lens = null;
   function tabs() {
@@ -321,10 +324,25 @@
     const src = document.querySelector('meta[name="aucorsiva-live"]')?.content;
     if (src) { N.api.live = (line, dir, stop, day, min) => { const t = Live.clock() / 1000, n = now(); if (day !== n.day || !Live.fresh(t)) return null; const a = Live.at(stop, line, dir).find(a => n.f + (a.t - t) / 60 >= min - .35); return a ? { at: Math.max(min, n.f + (a.t - t) / 60), live: true, away: a.away, occ: a.occ, trip: a.trip } : null; };
       N.api.reach = (trip, i, from) => { const b = Live.state.buses.find(x => x.trip === trip), x = b?.p && b.p.stops[i] === N.lines[b.line].dirs[b.p.dir].stops[i] ? b.times?.find(y => y[0] === i) : null, at = x ? epochMin(x[1]) : 0; return at > from ? at : 0; };
+      BusMap.streets("/mapa/"); $("credit").hidden = false;
       Live.start(src, () => { soften(); mapTick(); pillTick(); }); setInterval(() => { if (!document.hidden) pillTick(); }, 1000); setInterval(() => { if (!document.hidden) { soften(); mapTick(); } }, 5000); render(); }
     const beat = () => { const m = now().min; if (m === last) return; last = m; if (Live.on) return; if (ui.view === "salidas" && !$("sheet").open && !$("search").open && !["SELECT", "INPUT"].includes(document.activeElement?.tagName)) render(); else mapTick(); };
     setInterval(beat, 2000); document.addEventListener("visibilitychange", () => { if (!document.hidden) beat(); });
   }
+  // Tu ubicación en el mapa: solo mientras lo miras. La primera vez el móvil pide permiso; si dices que no, no se insiste.
+  let watch = null, fix = null, center = false, away = false;
+  const paintMe = on => $("z-me").setAttribute("aria-pressed", String(on));
+  const meEvent = e => { if (e === "suelto") paintMe(false); else if (fix) nearSheet(fix); };
+  function stopMe() { if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; }
+  function startMe(asked) {
+    if (!navigator.geolocation) return asked && noGps(); if (asked || !fix) center = true; if (asked && fix) { center = false; paintMe(true); BusMap.me(fix, true, meEvent); } if (watch !== null) { if (asked && away) toast("Estás fuera de la zona del mapa"); return; }
+    try { watch = navigator.geolocation.watchPosition(g => {
+      const c = g.coords; if (S().gps !== true) { S().gps = true; Store.save(); } away = !BusMap.around(c.latitude, c.longitude); if (away) { fix = null; paintMe(false); if (center) { center = false; toast("Estás fuera de la zona del mapa"); } return BusMap.me(null); }
+      fix = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, dir: Number.isFinite(c.heading) && c.speed > .7 ? c.heading : null }; BusMap.me(fix, center, meEvent); if (center) { center = false; paintMe(true); }
+    }, e => { if (e.code === 1) { stopMe(); fix = null; BusMap.me(null); paintMe(false); S().gps = false; Store.save(); } if (asked || e.code === 1) noGps(e); asked = false; }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }); } catch { noGps(); }
+  }
+  const gps = () => { const on = ui.view === "mapa" && !document.hidden; if (on && Live.on && S().gps !== false) startMe(false); else if (!on) stopMe(); };
+  document.addEventListener("visibilitychange", gps); $("z-me").append(icon("near")); $("z-me").onclick = () => startMe(true);
   $("z-fit").append(icon("fit")); $("z-in").onclick = () => BusMap.zoom(1.7); $("z-out").onclick = () => BusMap.zoom(1 / 1.7); $("z-fit").onclick = () => BusMap.fit();
   $("sheet").addEventListener("click", e => { if (e.target === $("sheet")) shut($("sheet")); });
   for (const d of [$("sheet"), $("search")]) d.addEventListener("cancel", e => { e.preventDefault(); shut(d); });

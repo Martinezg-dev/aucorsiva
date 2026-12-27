@@ -26,7 +26,8 @@
   <canvas id="map" tabindex="0" role="img" aria-label="Mapa de líneas y paradas. La misma información está en Líneas y en Salidas."></canvas>
   <canvas id="buses" aria-hidden="true"></canvas>
   <div id="mapctl"></div>
-  <div id="zoom"><button id="z-in" aria-label="Acercar">+</button><button id="z-out" aria-label="Alejar">−</button><button id="z-fit" aria-label="Encajar el mapa"></button></div>
+  <a id="credit" href="https://www.ign.es/" target="_blank" rel="noopener noreferrer" hidden>Mapa: CC BY 4.0 scne.es</a>
+  <div id="zoom"><button id="z-me" aria-label="Mi ubicación" aria-pressed="false"></button><button id="z-in" aria-label="Acercar">+</button><button id="z-out" aria-label="Alejar">−</button><button id="z-fit" aria-label="Encajar el mapa"></button></div>
 </section>
 <nav id="nav" aria-label="Secciones"></nav>
 <dialog id="sheet" aria-label="Detalle"></dialog>
@@ -38,6 +39,7 @@
 <script src="engine.js"></script>
 <script src="net.js"></script>
 <script src="store.js"></script>
+<script src="red.js"></script>
 <script src="map.js"></script>
 <script src="rt.js"></script>
 <script src="live.js"></script>
