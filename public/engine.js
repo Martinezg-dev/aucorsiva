@@ -36,7 +36,9 @@ const Engine = (() => {
   const destStop = p => patterns[p][3].at(-1);
 
   // Salidas de una parada durante el día natural n, incluidas las que cruzan la medianoche.
+  const depCache = new Map();
   function departures(stop, n) {
+    const key = stop + ":" + n; if (depCache.has(key)) return depCache.get(key);
     const out = [];
     for (const [day, shift] of [[addDays(n, -1), -1440], [n, 0]])
       for (const t of dayTrips(day)) {
@@ -48,7 +50,8 @@ const Engine = (() => {
         });
       }
     out.sort((a, b) => a.at - b.at || a.route - b.route);
-    return uniq(out, x => [x.route, x.dir, x.at, x.dest].join());
+    const res = uniq(out, x => [x.route, x.dir, x.at, x.dest].join());
+    if (depCache.size > 600) depCache.clear(); depCache.set(key, res); return res;
   }
   // Próximas salidas a partir de un instante, saltando de día si hace falta.
   function upcoming(stop, n, min, count, filter = () => true) {

@@ -31,7 +31,7 @@ const Net = (() => {
   places.forEach(p => { p.lines = [...new Set(p.stops.flatMap(s => [...lineSet[s]]))].sort((a, b) => a - b); p.lat = stops[p.stops[0]].lat; p.lon = stops[p.stops[0]].lon; p.key = stops[p.stops[0]].key;
     p.area = stops[p.stops[0]].town !== null ? DATA.towns[stops[p.stops[0]].town][0] : "Córdoba"; p.codes = p.stops.map(s => stops[s].code).filter(Boolean); });
 
-  const NOON = 15 * 60;
+  const NOON = 15 * 60, DAWN = 180;
   const dayType = n => { const w = E.weekday(n); return w === 6 || E.HOLIDAYS.has(n) ? 2 : w === 5 ? 1 : 0; };
   const holidays = n => (n >= 20261223 && n <= 20270106); // vacaciones escolares de Navidad: sin servicio lectivo
   function sched(l, d, n) {
@@ -43,13 +43,19 @@ const Net = (() => {
   const api = { live: null }; // directo: (línea, sentido, parada, día, minuto) -> próxima llegada o null
   function depart(l, d, i, n, min) {
     const v = api.live && l.net === "A" ? api.live(l.i, d, l.dirs[d].stops[i], n, min) : null; if (v) return v;
+    if (min < DAWN) { // de madrugada aún puede faltar el último autobús de la noche anterior
+      const y = timed(l, d, i, E.addDays(n, -1), min + 1440); if (y) return { ...y, at: y.at - 1440, max: y.max === undefined ? undefined : y.max - 1440, night: true };
+    }
+    return timed(l, d, i, n, min);
+  }
+  function timed(l, d, i, n, min) {
     const s = sched(l, d, n), off = l.dirs[d].off[i]; if (!s) return null;
     if (s.f) {
       const [a, b, am, pm] = s.f; if (min > b + off) return null;
       if (min < a + off) return { at: a + off, freq: min - off < NOON ? am : pm, first: true };
       const f = min - off < NOON ? am : pm; return { at: Math.min(min + f / 2, b + off), freq: f, max: Math.min(min + f, b + off) };
     }
-    const t = s.t.find(t => usable(t[1], n) && t[0] + off >= min); return t ? { at: t[0] + off, flag: t[1], start: t[0] } : null;
+    const t = s.t.find(t => usable(t[1], n) && t[0] + off >= Math.floor(min)); return t ? { at: t[0] + off, flag: t[1], start: t[0] } : null;
   }
   // Panel de un lugar: una fila por línea y destino, con el siguiente servicio (hoy o los próximos días).
   function board(place, n, min) {
@@ -63,9 +69,9 @@ const Net = (() => {
       }
     }); });
     const groups = new Map();
-    for (const s of mine) if (s < C0) for (const u of E.upcoming(s, n, min, 40)) {
+    for (const s of mine) if (s < C0) for (const u of E.upcoming(s, n, Math.floor(min), Infinity)) {
       const l = byRoute[u.route], dest = DATA.towns[DATA.stops[u.dest][4]][0], k = l.i + "|" + u.dir; const g = groups.get(k);
-      if (!g) groups.set(k, { line: l, dir: u.dir, stop: s, i: u.i, dest, day: u.day, at: u.at, wait: u.wait, trip: u, then: null, approx: false });
+      if (!g) groups.set(k, { line: l, dir: u.dir, stop: s, i: u.i, dest, day: u.day, at: u.at, wait: u.wait + Math.floor(min) - min, trip: u, then: null, approx: false });
       else if (g.then === null && u.day === g.day) g.then = u.at;
     }
     return [...rows, ...groups.values()].sort((a, b) => a.wait - b.wait || a.line.i - b.line.i);
@@ -86,15 +92,15 @@ const Net = (() => {
       const cur = prev.slice(), r = new Map(), slack = k > 1 ? 2 : 0;
       const put = (s, a, x) => { if (a < cur[s] && a < bestEnd) { cur[s] = a; r.set(s, x); } };
       for (const l of lines) if (l.net === "A" && !(k === 1 && ban.has(l.i))) l.dirs.forEach((d, di) => {
-        const s = sched(l, di, n); if (!s) return;
-        if (s.f) { let b = null;
+        if (d.sched.some(s => s?.f)) { let b = null;
           d.stops.forEach((st, i) => {
-            if (b) put(st, b.at - d.off[b.i] + d.off[i], { line: l, dir: di, a: b.i, b: i, dep: b.at, arr: b.at - d.off[b.i] + d.off[i], freq: b.freq, live: b.live, from: d.stops[b.i], to: st });
+            const a = b ? (b.live && api.reach?.(b.trip, i, b.at)) || b.at - d.off[b.i] + d.off[i] : 0;
+            if (b) put(st, a, { line: l, dir: di, a: b.i, b: i, dep: b.at, arr: a, freq: b.freq, live: b.live, from: d.stops[b.i], to: st });
             if (prev[st] < INF) { const x = depart(l, di, i, n, prev[st] + slack); if (x && (!b || x.at - d.off[i] < b.at - d.off[b.i])) b = { ...x, i }; }
           });
-        } else for (const t of s.t) { if (!usable(t[1], n)) continue; let b = -1;
-          d.stops.forEach((st, i) => { const a = t[0] + d.off[i];
-            if (b >= 0) put(st, a, { line: l, dir: di, a: b, b: i, dep: t[0] + d.off[b], arr: a, from: d.stops[b], to: st, flag: t[1] });
+        } else for (const [day, back] of min < DAWN ? [[E.addDays(n, -1), 1440], [n, 0]] : [[n, 0]]) for (const t of sched(l, di, day)?.t ?? []) { if (!usable(t[1], day)) continue; let b = -1; const t0 = t[0] - back;
+          d.stops.forEach((st, i) => { const a = t0 + d.off[i];
+            if (b >= 0) put(st, a, { line: l, dir: di, a: b, b: i, dep: t0 + d.off[b], arr: a, from: d.stops[b], to: st, flag: t[1] });
             else if (prev[st] + slack <= a) b = i; }); }
       });
       for (const t of trips) { const p = DATA.patterns[t.p], l = byRoute[p[0]]; if (k === 1 && ban.has(l.i)) continue; let b = -1;
@@ -144,8 +150,8 @@ const Net = (() => {
   // Autobuses en marcha, solo de viajes con hora conocida.
   function running(n, min) {
     const out = E.running(n, min).map(b => ({ line: byRoute[b.route].i, shape: "c" + b.shape, f: b.f }));
-    for (const l of lines) if (l.net === "A") l.dirs.forEach((d, di) => { const s = sched(l, di, n); if (!s?.t) return;
-      for (const t of s.t) { const m = min - t[0], o = d.off; if (!usable(t[1], n) || m < 0 || m > o.at(-1)) continue;
+    for (const l of lines) if (l.net === "A") l.dirs.forEach((d, di) => { for (const [day, more] of min < DAWN ? [[E.addDays(n, -1), 1440], [n, 0]] : [[n, 0]])
+      for (const t of sched(l, di, day)?.t ?? []) { const m = min + more - t[0], o = d.off; if (!usable(t[1], day) || m < 0 || m > o.at(-1)) continue;
         let i = 0; while (i < o.length - 2 && o[i + 1] <= m) i++; const g = o[i + 1] - o[i], k = g ? Math.min(1, (m - o[i]) / g) : 1;
         out.push({ line: l.i, shape: "a" + l.i + di, f: d.pos[i] + (d.pos[i + 1] - d.pos[i]) * k }); } });
     return out;

@@ -11,3 +11,10 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
     box.append(p, b); document.body.append(box);
   }
 }
+// Versión nueva: se aplica sola al abrir la app o al volver a ella, nunca mientras la estás usando.
+if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
+  const born = performance.now(); let ready = false;
+  const busy = () => document.querySelector("dialog[open]") !== null;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (performance.now() - born < 6000 && !busy()) location.reload(); else ready = true; });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (ready && !busy()) return location.reload(); navigator.serviceWorker.getRegistration().then(r => r?.update()).catch(() => {}); });
+}

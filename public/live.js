@@ -70,15 +70,19 @@ const Live = (() => {
     if (b.m === null || !b.p) return null; const x = b.times?.[0]; if (!x) return b.m; const goal = b.p.at[x[0]], left = x[1] - b.ts; if (left <= 0) return goal;
     return Math.min(goal, b.m + Math.min(16, (goal - b.m) / left) * Math.max(0, Math.min(60, now - b.ts)));
   }
+  // Hora fiable: si el reloj del móvil va adelantado o atrasado, se corrige con la del servidor.
+  let skew = 0; const seen = [];
+  function sync(server, local) { if (!(server > 1.7e12)) return; seen.push(server - local); if (seen.length > 12) seen.shift(); const s = Math.max(...seen); skew = Math.abs(s) > 15000 ? s : 0; }
+  const clock = () => Date.now() + skew;
   const fresh = now => S.ok && now - S.at < 150;
   let url = null, timer = 0, fails = 0;
   async function poll(cb) {
     clearTimeout(timer); if (document.hidden) return;
-    try { const r = await fetch(url, { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(9000) }); if (!r.ok) throw new Error("HTTP " + r.status); const d = await r.json(); if (!Array.isArray(d.v) || !Array.isArray(d.u) || !Array.isArray(d.a) || !(d.t > 1.7e9)) throw new Error("formato"); read(d, Date.now() / 1000); fails = 0; cb(true); }
+    try { const r = await fetch(url, { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(9000) }); if (!r.ok) throw new Error("HTTP " + r.status); const d = await r.json(); if (!Array.isArray(d.v) || !Array.isArray(d.u) || !Array.isArray(d.a) || !(d.t > 1.7e9)) throw new Error("formato"); sync(d.n, Date.now()); read(d, clock() / 1000); fails = 0; cb(true); }
     catch { fails++; cb(false); }
     timer = setTimeout(() => poll(cb), Math.min(60000, 6000 * 1.8 ** Math.min(fails, 4)));
   }
-  return { read, metres, pats, main, fresh, get state() { return S; }, get on() { return url !== null; }, get failed() { return fails > 0; },
+  return { read, clock, sync, metres, pats, main, fresh, get state() { return S; }, get on() { return url !== null; }, get failed() { return fails > 0; },
     at: (stop, line, dir) => S.arr.get(stop + "|" + line + "|" + dir) ?? [],
     start(u, cb) { url = u; for (const l of pats.values()) for (const p of l) BusMap.addShape(p.id, p.pts); poll(cb); document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(cb); }); addEventListener("online", () => poll(cb)); } };
 })();
