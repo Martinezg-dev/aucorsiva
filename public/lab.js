@@ -77,7 +77,14 @@ else {
     try { const r = await fetch("/api/live", { cache: "no-store", credentials: "omit" }); if (r.ok) { const d = await r.json(), last = tick.t; if (d.t !== last) { tick.t = d.t; await ask(st("readwrite").add({ n: Date.now() / 1000, d: { t: d.t, v: d.v, u: d.u } })); count++; } } } catch { /* se reintenta */ }
     $("state").textContent = `${count} instantáneas guardadas`; setTimeout(tick, 9000);
   }
-  async function analyse() { $("raw").textContent = "calculando"; await new Promise(f => setTimeout(f, 50)); const all = await ask(st("readonly").getAll()); try { const t = performance.now(), r = Lab.replay(all); $("raw").textContent = `${Math.round((all.at(-1).n - all[0].n) / 60)} min, cálculo ${Math.round(performance.now() - t)} ms\n` + Lab.report(r).split('== prueba en el tiempo')[1] + '\nTABLA ' + Lab.table(r); } catch (e) { $("raw").textContent = "fallo " + e.message; } }
+  async function analyse() {
+    const all = (await ask(st("readonly").getAll())).slice(446), run = m => { Live.mix = m; const o = Lab.replay(all).out; Live.mix = .6; return new Map(o.map(x => [x.trip + "|" + x.i + "|" + x.now, x])); }, A = run(0), W = [.3, .6, .8].map(run), L = [`${Math.round((all.at(-1).n - all[0].n) / 60)} min nuevos, ${A.size} previsiones`];
+    const show = (t, k) => { const v = [A, ...W].map(m => k.map(x => m.get(x)).map(x => Math.abs(x.cur - x.real))); L.push(`${t} n=${k.length} · ` + v.map((a, i) => `${["antes", "0.3", "0.6", "0.8"][i]} ${Math.round(Lab.med(a))}s 2m${Math.round(a.filter(x => x <= 120).length / a.length * 100)} p80=${Math.round(Lab.q(a, .8))}`).join(" | ")); };
+    const keys = [...A.keys()].filter(k => W.every(m => m.has(k))), w = k => A.get(k).cur - A.get(k).now;
+    for (const [a, b] of Lab.BANDS) { const k = keys.filter(x => w(x) >= a && w(x) < b); if (k.length > 20) show(`${a / 60}-${b / 60} min`, k); }
+    for (const z of Net.lines) { const k = keys.filter(x => A.get(x).line === z.i && w(x) >= 120 && w(x) < 1200); if (k.length > 40) show("línea " + z.id, k); }
+    $("raw").textContent = L.join("\n");
+  }
   $("go").onclick = analyse;
   const o = indexedDB.open("lab", 1); o.onupgradeneeded = () => o.result.createObjectStore("s", { autoIncrement: true }); o.onsuccess = async () => { db = o.result; count = await ask(st("readonly").count()); tick(); };
 }

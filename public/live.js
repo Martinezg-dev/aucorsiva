@@ -8,6 +8,14 @@ const Live = (() => {
     const pts = Engine.decode(p[6]), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist(pts[i - 1], pts[i])); const f = p[2] / cum.at(-1);
     return { id: "r" + route + "-" + k, line, dir: p[0], trips: p[1], len: p[2], stops: p[3].map(s => s < 0 ? -1 : s + Net.C0), t: p[4], at: p[5], pts, cum: cum.map(c => c * f), dest: p[7] };
   }));
+  // Ritmo medido el domingo 27-12-2026 (444 lecturas): % real/previsto de cada tramo, en el orden de los recorridos; 0 = sin datos. La 9 no está porque empeoraba.
+  // Sólo se usa en domingos y festivos, que es lo comprobado, y nunca pesa más que MIX frente a la previsión de Aucorsa.
+  const SUNDAY = { 0: "0 92 150 95 165 141 82 117 102 116 110 158 0 0 83 129 83 129 113 95 150 113 79 63 63 77 95 0 0", 1: "0 109 167 199 156 108 129 174 140 235 152 162 131 133 144 130 109 96 100 118 0 0 0 52 72 45 91 69 64 55 108 57 86 62 96 71 53 69 69 60 58 78 0", 2: "0 115 94 139 145 178 175 157 159 167 148 174 142 183 220 143 177 194 123 144 0 100 123 130 149 124 109 103 132 0 0 131 131 146 0 120 139 109 105 212 134 127 131 214 148 109 107 139 162 139 88 0 0", 3: "0 88 158 190 106 128 147 136 104 146 106 168 179 101 154 80 61 79 107 115 70 93 0 0 96 107 127 75 63 66 86 120 112 132 123 92 90 100 118 88 0", 4: "0 96 142 174 74 99 119 110 114 97 99 113 109 93 124 0 0 0 0 0 134 96 112 96 0 0 0 77 72 87 103 67 78 90 92 108 74 100 106 84 105 125 106 81 104 81 78 0 0", 5: "0 132 123 115 119 143 105 183 99 157 98 122 77 110 82 134 117 95 91 92 103 108 121 0 0 81 104 103 109 69 73 90 102 119 104 114 120 101 90 128 113 80 73 89 0", 6: "0 125 100 104 150 121 147 95 107 0 106 170 123 112 134 137 93 86 0 0 73 124 157 140 166 131 74 101 114 126 109 110 87 75 114 78 107 79 86 108 0 0", 7: "0 106 118 99 127 105 104 171 145 111 84 78 76 84 96 85 92 91 0 0 0 72 82 80 130 117 123 105 77 140 175 195 0 101 121 0 0 0", 9: "0 0 0 0 0 0 0 0 168 75 132 91 82 81 170 81 76 66 0 0 65 0 0 83 63 0 0 0 0 0 0 0 0 0 96 117 80 0 0 0", 10: "0 81 113 160 124 70 92 115 167 70 67 75 96 92 79 80 0 0 0 0 0 0 0 0 64 0 92 59 83 66 107 64 82 93 77 104 71 0", 11: "0 136 87 64 53 61 124 77 131 102 137 62 54 101 122 127 116 112 91 85 67 119 137 105 69 0 0 0 116 103 109 175 147 79 109 73 79 79 88 73 119 191 172 83 86 141 145 93 91 57 59 72 92 104 0", 12: "0 161 168 0 0 0 0 0 0 75 89 87 78 78 75 68 70 81 74 73 65 76 79 0 0 0 67 66 77 74 71 96 80 85 75 0 0 0 0 124 132 157 94 105 0", 13: "0 159 227 113 127 137 225 135 177 137 185 107 154 188 186 106 116 137 120 125 129 150 129 126 86 137 0 0 101 92 127 140 95 67 101 280 0 114 90 73 76 98 62 0 0", 14: "0 63 68 66 61 62 64 62 62 0 0 0 0 0 0 0 0 0 0 0 0 63 84 0" };
+  const pace = new Map();
+  for (const list of pats.values()) { const v = SUNDAY[list[0].line]?.split(" ") ?? []; let n = 0; for (const p of list) for (let j = 1; j < p.stops.length; j++) { const k = p.stops[j - 1] + ">" + p.stops[j] + "|" + p.line; if (!pace.has(k)) pace.set(k, +(v[n++] ?? 0) / 100); } }
+  let MIX = .6;
+  const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
+  const sunday = now => Net.dayType(+madrid.format(new Date((now - 4 * 3600) * 1000)).replaceAll("-", "")) === 2;
   const parity = new Map(); // coche de línea -> paridad: los viajes seguidos de un coche alternan de sentido
   const block = trip => { const m = /^.*?_?([0-9A-Z]+)_(\d+)$/.exec(trip); return m ? [m[1], +m[2]] : [trip, 0]; };
   let S = { at: 0, buses: [], arr: new Map(), alerts: [], ok: false };
@@ -27,7 +35,7 @@ const Live = (() => {
   const main = (list, dir) => list.filter(p => p.dir === dir).sort((a, b) => b.trips - a.trips)[0];
 
   function read(d, now) {
-    const ups = new Map(d.u.map(x => [x[0], x])), buses = [], arr = new Map(), todo = [];
+    const mix = sunday(now) ? MIX : 0, ups = new Map(d.u.map(x => [x[0], x])), buses = [], arr = new Map(), todo = [];
     for (const [trip, route, lat, lon, odo, ts, occ] of d.v) {
       const list = pats.get(route); if (!list || now - ts > 240) continue;
       const [b, n] = block(trip), c = list.map(p => snap(p, [lat, lon], odo)).sort((x, y) => Math.abs(x.e - y.e) < 6 ? y.p.trips - x.p.trips : x.e - y.e), first = c[0], other = c.find(x => x.p.dir !== first.p.dir);
@@ -45,7 +53,7 @@ const Live = (() => {
       if (!bus && !u.length) continue;
       const here = bus && bus.m !== null ? bus.m : null, s0 = here === null ? null : secAt(p, here), next = here === null ? -1 : p.at.findIndex(m => m > here + 15);
       if (bus) { bus.p = p; bus.next = next; bus.times = []; }
-      let floor = 0, from = here; // ninguna llegada puede exigir al autobús ir más rápido de lo posible
+      let floor = 0, from = here, own = 0, known = 0, legs = 0; // ninguna llegada puede exigir al autobús ir más rápido de lo posible
       p.stops.forEach((stop, i) => {
         if (here !== null && (next < 0 || i < next)) return; const a = u.findLast(x => x[0] - 1 <= i), z = u.find(x => x[0] - 1 >= i); let t;
         const T = j => p.t[j]; if (a && a[0] - 1 >= p.t.length || z && z[0] - 1 >= p.t.length) return;
@@ -54,6 +62,10 @@ const Live = (() => {
         else if (a) t = a[1] + T(i) - T(a[0] - 1);
         else if (s0 !== null) t = bus.ts + T(i) - s0; else return;
         const raw = t;
+        if (mix && here !== null && i) { // se mezcla con lo que tardan de verdad los autobuses en los tramos que faltan
+          const plan = p.t[i] - p.t[i - 1], r = pace.get(p.stops[i - 1] + ">" + p.stops[i] + "|" + p.line), part = i === next ? Math.max(0, Math.min(1, (p.at[i] - here) / Math.max(1, p.at[i] - p.at[i - 1]))) : 1;
+          own += part * plan * (r || 1); legs++; if (r) known++; t += mix * known / legs * (bus.ts + own - t);
+        }
         if (here !== null) { const d = p.at[i] - here, plan = p.t[i] - s0, v = d < 800 ? 8 : Math.max(8, Math.min(22, plan > 0 ? 1.3 * d / plan : 8)); t = Math.max(t, bus.ts + d / v, floor + (p.at[i] - from) / 22); floor = t; from = p.at[i]; }
         t = Math.max(t, now - 20); if (bus) bus.times.push([i, t, raw, u.some(x => x[0] - 1 === i)]);
         if (stop < 0 || i === p.stops.length - 1 || t > now + 5400) return;
@@ -82,7 +94,7 @@ const Live = (() => {
     catch { fails++; cb(false); }
     timer = setTimeout(() => poll(cb), Math.min(60000, 6000 * 1.8 ** Math.min(fails, 4)));
   }
-  return { read, clock, sync, metres, pats, main, fresh, get state() { return S; }, get on() { return url !== null; }, get failed() { return fails > 0; },
+  return { set mix(v) { MIX = v; }, read, clock, sync, metres, pats, main, fresh, get state() { return S; }, get on() { return url !== null; }, get failed() { return fails > 0; },
     at: (stop, line, dir) => S.arr.get(stop + "|" + line + "|" + dir) ?? [],
     start(u, cb) { url = u; for (const l of pats.values()) for (const p of l) BusMap.addShape(p.id, p.pts); poll(cb); document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(cb); }); addEventListener("online", () => poll(cb)); } };
 })();
