@@ -1,0 +1,71 @@
+"use strict";
+// Laboratorio temporal: guarda instantáneas del directo en este navegador y compara formas de prever la llegada.
+const Lab = (() => {
+  const BANDS = [[0, 120], [120, 300], [300, 600], [600, 1200], [1200, 2400]];
+  const secAt = (p, m) => { let i = 0; while (i < p.at.length - 2 && p.at[i + 1] <= m) i++; const g = p.at[i + 1] - p.at[i]; return p.t[i] + (p.t[i + 1] - p.t[i]) * (g ? Math.max(0, Math.min(1, (m - p.at[i]) / g)) : 0); };
+  const med = a => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; }, q = (a, k) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * k))]; };
+  const hash = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; h = Math.imul(h ^ h >>> 15, 0x85ebca6b); h = Math.imul(h ^ h >>> 13, 0xc2b2ae35); return (h ^ h >>> 16) >>> 0; };
+  function replay(snaps) {
+    const prev = new Map(), open = new Map(), out = [], seg = new Map(), pace = new Map(), last = new Map(); let arrivals = 0;
+    for (const { n: now, d } of snaps) {
+      const S = Live.read({ a: [], ...d }, now), ups = new Map(d.u.map(x => [x[0], x[2]]));
+      for (const b of S.buses) {
+        if (!b.p || b.m === null) continue; const p = b.p, k0 = p.id, Q = prev.get(b.trip);
+        if (Q && Q.p === p && b.ts > Q.ts && b.ts - Q.ts < 75 && b.m > Q.m && b.m - Q.m < 1500) p.at.forEach((at, i) => {
+          const goal = at - 15; if (i === 0 || !(Q.m < goal && goal <= b.m)) return; const real = Q.ts + (b.ts - Q.ts) * (goal - Q.m) / (b.m - Q.m), key = b.trip + "|" + i; arrivals++;
+          for (const x of open.get(key) ?? []) if (real > x.now) out.push({ ...x, real, ahead: real - x.now }); open.delete(key);
+          const lk = b.trip, L = last.get(lk); if (L && L.i === i - 1) { const sk = p.stops[i - 1] + ">" + p.stops[i] + "|" + p.line; (seg.get(sk) ?? seg.set(sk, []).get(sk)).push([real, real - L.t]); } last.set(lk, { i, t: real });
+        });
+        if (Q && Q.p !== p) { pace.delete(b.trip); last.delete(b.trip); }
+        if (!Q || b.ts > Q.ts) { prev.set(b.trip, { p, m: b.m, ts: b.ts }); const h = pace.get(b.trip) ?? pace.set(b.trip, []).get(b.trip); h.push([b.ts, secAt(p, b.m)]); while (h.length > 2 && b.ts - h[0][0] > 420) h.shift(); }
+        const h = pace.get(b.trip) ?? [], s0 = secAt(p, b.m), dr = h.length > 1 ? h.at(-1)[0] - h[0][0] : 0, dp = h.length > 1 ? h.at(-1)[1] - h[0][1] : 0, own = dr > 120 ? Math.max(.5, Math.min(2, (dr + 120) / (Math.max(0, dp) + 120))) : 1;
+        const u = (ups.get(b.trip) ?? []).filter(x => x[1] > now - 45), next = b.times[0]?.[0]; let hist = b.ts, cover = 0;
+        const recent = (i, plan) => { const l = seg.get(p.stops[i - 1] + ">" + p.stops[i] + "|" + p.line)?.filter(z => now - z[0] < 5400).slice(-4); if (!l?.length) return [plan, 0]; const m = l.reduce((a, z) => a + z[1], 0) / l.length; return [(m * l.length + plan) / (l.length + 1), 1]; };
+        for (const [i, t, raw, pub] of b.times) {
+          const T = p.t[i], z = u.find(x => x[0] - 1 >= i), a = u.findLast(x => x[0] - 1 <= i), P = b.ts + T - s0;
+          let A = raw; if (z && !a) { const g = p.t[z[0] - 1] - s0; A = g > 0 ? b.ts + (z[1] - b.ts) * Math.max(0, T - s0) / g : z[1]; }
+          const plan = i ? p.t[i] - p.t[i - 1] : 0, frac = i === next && i ? Math.max(0, Math.min(1, (p.at[i] - b.m) / Math.max(1, p.at[i] - p.at[i - 1]))) : 1, [sg, c] = i ? recent(i, plan) : [0, 0]; hist += sg * frac; cover += c;
+          const key = b.trip + "|" + i, l = open.get(key) ?? open.set(key, []).get(key); if (l.length && now - l.at(-1).now < 30 || t - now > 2700) continue;
+          l.push({ now, trip: b.trip, line: p.line, dir: p.dir, i, k: i - next, cur: t, A, P, O: b.ts + (T - s0) * own, H: hist, cover: cover / (i - next + 1), pub, late: h.length ? 0 : 0, dist: p.at[i] - b.m, ts: b.ts, z: z ? z[1] - now : -1 });
+        }
+      }
+    }
+    return { out, arrivals, seg };
+  }
+  const V = { actual: x => x.cur, anclada: x => x.A, ritmoPlan: x => x.P, ritmoBus: x => x.O, historia: x => x.H, "A.7P.3": x => .7 * x.A + .3 * x.P, "A.5P.5": x => .5 * x.A + .5 * x.P, "A.3P.7": x => .3 * x.A + .7 * x.P, "A.5H.5": x => .5 * x.A + .5 * x.H, "A.3H.7": x => .3 * x.A + .7 * x.H, "A.5O.5": x => .5 * x.A + .5 * x.O };
+  const line = (n, e) => { const a = e.map(Math.abs); return `${n}: ${Math.round(med(a))}s sesgo${Math.round(med(e))} 1m${Math.round(a.filter(x => x <= 60).length / a.length * 100)} 2m${Math.round(a.filter(x => x <= 120).length / a.length * 100)} p80=${Math.round(q(a, .8))}`; };
+  // Regresión robusta (mínimo error absoluto) por repesado.
+  function fit(l, F) {
+    const n = F(l[0]).length; let w = l.map(() => 1), b = Array(n).fill(0);
+    for (let it = 0; it < 12; it++) {
+      const M = Array.from({ length: n }, () => Array(n + 1).fill(0)); l.forEach((x, j) => { const f = F(x), y = x.real - x.ts; for (let r = 0; r < n; r++) { for (let c = 0; c < n; c++) M[r][c] += w[j] * f[r] * f[c]; M[r][n] += w[j] * f[r] * y; } });
+      for (let r = 0; r < n; r++) M[r][r] += 1e-6 * (M[r][r] + 1); for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r; [M[c], M[p]] = [M[p], M[c]]; for (let r = 0; r < n; r++) if (r !== c) { const k = M[r][c] / M[c][c]; for (let q = c; q <= n; q++) M[r][q] -= k * M[c][q]; } }
+      b = M.map((r, k) => r[n] / r[k]); w = l.map(x => { const f = F(x), e = Math.abs(x.real - x.ts - f.reduce((s, v, k) => s + v * b[k], 0)); return 1 / Math.max(8, e) / Math.sqrt(60 + x.ahead * 0 + Math.max(0, x.A - x.ts)); });
+    }
+    return b;
+  }
+  const FEAT = { AP: x => [1, x.A - x.ts, x.P - x.ts], APO: x => [1, x.A - x.ts, x.P - x.ts, x.O - x.ts], APH: x => [1, x.A - x.ts, x.P - x.ts, x.H - x.ts], APHO: x => [1, x.A - x.ts, x.P - x.ts, x.H - x.ts, x.O - x.ts], APk: x => [1, x.A - x.ts, x.P - x.ts, x.k, x.dist / 1000] };
+  function report(r) {
+    const o = r.out, L = [`llegadas ${r.arrivals} previsiones ${o.length} autobuses ${new Set(o.map(x => x.trip)).size}`]; if (o.length < 200) return L.join("\n");
+    // El tramo se elige por lo previsto, no por lo que tardó: es lo que ve quien mira la app.
+    const inB = (x, [a, b]) => x.cur - x.now >= a && x.cur - x.now < b;
+    for (const b of BANDS) { const l = o.filter(x => inB(x, b)); if (l.length < 30) continue; L.push(`== previsto ${b[0] / 60}-${b[1] / 60} min n=${l.length}`); for (const [n, f] of Object.entries(V)) L.push(line(n, l.map(x => f(x) - x.real))); }
+    const half = x => hash(x.trip) & 1;
+    for (const [n, F] of Object.entries(FEAT)) { const pr = new Map(), cs = []; for (const h of [0, 1]) { const tr = o.filter(x => half(x) !== h), b = fit(tr, F); cs.push(b.map(v => v.toFixed(2)).join(",")); o.forEach(x => { if (half(x) === h) pr.set(x, x.ts + F(x).reduce((s, v, k) => s + v * b[k], 0)); }); } L.push(`-- ajuste ${n} [${cs.join(" | ")}]`); for (const b of BANDS) { const l = o.filter(x => inB(x, b)); if (l.length > 30) L.push(line(`  ${b[0] / 60}-${b[1] / 60}`, l.map(x => pr.get(x) - x.real))); } }
+    L.push("-- por línea (2-20 min)"); for (const l of Net.lines) { const s = o.filter(x => x.line === l.i && x.cur - x.now >= 120 && x.cur - x.now < 1200); if (s.length > 40) L.push(`${l.id} n=${s.length} b=${new Set(s.map(x => x.trip)).size} · ` + ["actual", "anclada", "ritmoPlan", "ritmoBus", "historia"].map(v => { const e = s.map(x => V[v](x) - x.real); return `${v} ${Math.round(med(e.map(Math.abs)))}(${Math.round(med(e))})`; }).join(" ")); }
+    return L.join("\n");
+  }
+  return { replay, report, V, fit, FEAT, BANDS, med, q, hash };
+})();
+if (typeof module !== "undefined") module.exports = Lab;
+else {
+  const $ = id => document.getElementById(id); let db, count = 0;
+  const st = mode => db.transaction("s", mode).objectStore("s"), ask = r => new Promise((f, g) => { r.onsuccess = () => f(r.result); r.onerror = () => g(r.error); });
+  async function tick() {
+    try { const r = await fetch("/api/live", { cache: "no-store", credentials: "omit" }); if (r.ok) { const d = await r.json(), last = tick.t; if (d.t !== last) { tick.t = d.t; await ask(st("readwrite").add({ n: Date.now() / 1000, d: { t: d.t, v: d.v, u: d.u } })); count++; } } } catch { /* se reintenta */ }
+    $("state").textContent = `${count} instantáneas guardadas`; setTimeout(tick, 9000);
+  }
+  async function analyse() { $("raw").textContent = "calculando"; await new Promise(f => setTimeout(f, 50)); const all = await ask(st("readonly").getAll()); try { const t = performance.now(), r = Lab.replay(all); $("raw").textContent = `${Math.round((all.at(-1).n - all[0].n) / 60)} min, cálculo ${Math.round(performance.now() - t)} ms\n` + Lab.report(r); } catch (e) { $("raw").textContent = "fallo " + e.message; } }
+  $("go").onclick = analyse;
+  const o = indexedDB.open("lab", 1); o.onupgradeneeded = () => o.result.createObjectStore("s", { autoIncrement: true }); o.onsuccess = async () => { db = o.result; count = await ask(st("readonly").count()); tick(); };
+}
