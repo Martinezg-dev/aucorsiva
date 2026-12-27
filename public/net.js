@@ -57,6 +57,8 @@ const Net = (() => {
     }
     const t = s.t.find(t => usable(t[1], n) && t[0] + off >= Math.floor(min)); return t ? { at: t[0] + off, flag: t[1], start: t[0] } : null;
   }
+  // Cada cuántos minutos pasa una línea por una parada a esa hora; null si va con horas fijas o sin servicio.
+  function headway(l, d, i, n, min) { const s = l.net === "A" ? sched(l, d, n) : null, off = l.net === "A" ? l.dirs[d].off[i] : 0; return s?.f && min >= s.f[0] + off - 5 && min <= s.f[1] + off ? (min - off < NOON ? s.f[2] : s.f[3]) : null; }
   // Panel de un lugar: una fila por línea y destino, con el siguiente servicio (hoy o los próximos días).
   function board(place, n, min) {
     const rows = [], mine = new Set(places[place].stops);
@@ -95,7 +97,7 @@ const Net = (() => {
         if (d.sched.some(s => s?.f)) { let b = null;
           d.stops.forEach((st, i) => {
             const a = b ? (b.live && api.reach?.(b.trip, i, b.at)) || b.at - d.off[b.i] + d.off[i] : 0;
-            if (b) put(st, a, { line: l, dir: di, a: b.i, b: i, dep: b.at, arr: a, freq: b.freq, live: b.live, from: d.stops[b.i], to: st });
+            if (b) put(st, a, { line: l, dir: di, a: b.i, b: i, dep: b.at, arr: a, freq: b.freq, live: b.live, tid: b.trip, from: d.stops[b.i], to: st });
             if (prev[st] < INF) { const x = depart(l, di, i, n, prev[st] + slack); if (x && (!b || x.at - d.off[i] < b.at - d.off[b.i])) b = { ...x, i }; }
           });
         } else for (const [day, back] of min < DAWN ? [[E.addDays(n, -1), 1440], [n, 0]] : [[n, 0]]) for (const t of sched(l, di, day)?.t ?? []) { if (!usable(t[1], day)) continue; let b = -1; const t0 = t[0] - back;
@@ -159,6 +161,6 @@ const Net = (() => {
   const shapes = [];
   lines.forEach(l => { if (l.net === "A") l.dirs.forEach((d, di) => shapes.push({ id: "a" + l.i + di, line: l.i, pts: d.pts })); });
   E.lines.forEach((pts, i) => shapes.push({ id: "c" + i, line: byRoute[DATA.patterns.find(p => p[2] === i)[0]].i, pts }));
-  return { api, stops, lines, places, placeOf, lineSet, norm, metres, dayType, sched, usable, depart, board, plan, running, shapes, C0, NOON, holidays };
+  return { api, stops, lines, places, placeOf, lineSet, norm, metres, dayType, sched, usable, headway, depart, board, plan, running, shapes, C0, NOON, holidays };
 })();
 if (typeof module !== "undefined") module.exports = Net;

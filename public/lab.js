@@ -34,7 +34,10 @@ const Lab = (() => {
     // Tiempos reales por tramo de los demás autobuses (sin contar el propio): lo que daría una tabla aprendida.
     const mean = new Map(); for (const [k, l] of seg) mean.set(k, l);
     for (const x of out) { let t = x.ts, c = 0, n = 0; for (let j = Math.max(1, x.next); j <= x.i; j++) { const plan = x.p.t[j] - x.p.t[j - 1], l = (mean.get(x.p.stops[j - 1] + ">" + x.p.stops[j] + "|" + x.p.line) ?? []).filter(z => z[2] !== x.trip), f = j === x.next ? x.frac : 1; n++; if (l.length) { const s = l.map(z => z[1]).sort((a, b) => a - b), m = s[Math.floor(s.length / 2)]; t += f * (m * l.length + plan * .7) / (l.length + .7); c++; } else t += f * plan; } x.H2 = t; x.cov = c / n; }
-    return { out, arrivals, seg };
+    // Prueba en el tiempo: la tabla sólo conoce lo ocurrido antes del corte y se examina con lo previsto después.
+    const lo = snaps[0].n, hi = snaps.at(-1).n, cut = lo + (hi - lo) * .6, test = out.filter(x => x.now >= cut);
+    for (const x of test) for (const sk of [0, 1]) { let t = x.ts, c = 0, n = 0; for (let j = Math.max(1, x.next); j <= x.i; j++) { const plan = x.p.t[j] - x.p.t[j - 1], l = (mean.get(x.p.stops[j - 1] + ">" + x.p.stops[j] + "|" + x.p.line) ?? []).filter(z => z[2] !== x.trip && z[0] < cut), f = j === x.next ? x.frac : 1; n++; if (l.length) { const m = med(l.map(z => z[1])), h = sk ? 2 : .7; t += f * (m * l.length + plan * h) / (l.length + h); c++; } else t += f * plan; } x["T" + sk] = t; x.tc = c / n; }
+    return { out, arrivals, seg, test };
   }
   const V = { actual: x => x.cur, anclada: x => x.A, ritmoPlan: x => x.P, ritmoBus: x => x.O, historia: x => x.H, "A.7P.3": x => .7 * x.A + .3 * x.P, "A.5P.5": x => .5 * x.A + .5 * x.P, "A.3P.7": x => .3 * x.A + .7 * x.P, "A.5H.5": x => .5 * x.A + .5 * x.H, "A.3H.7": x => .3 * x.A + .7 * x.H, "A.5O.5": x => .5 * x.A + .5 * x.O, tabla: x => x.H2, "A.5T.5": x => .5 * x.A + .5 * x.H2, "A.3T.7": x => .3 * x.A + .7 * x.H2, deriva: x => x.A + x.drift * Math.max(0, x.A - x.now), derivaM: x => x.A + .5 * x.drift * Math.max(0, x.A - x.now), "T+derivaM": x => .5 * x.A + .5 * x.H2 + .4 * x.drift * Math.max(0, x.A - x.now) };
   const line = (n, e) => { const a = e.map(Math.abs); return `${n}: ${Math.round(med(a))}s sesgo${Math.round(med(e))} 1m${Math.round(a.filter(x => x <= 60).length / a.length * 100)} 2m${Math.round(a.filter(x => x <= 120).length / a.length * 100)} p80=${Math.round(q(a, .8))}`; };
@@ -57,9 +60,14 @@ const Lab = (() => {
     const half = x => hash(x.trip) & 1;
     for (const [n, F] of Object.entries(FEAT)) { const pr = new Map(), cs = []; for (const h of [0, 1]) { const tr = o.filter(x => half(x) !== h), b = fit(tr, F); cs.push(b.map(v => v.toFixed(2)).join(",")); o.forEach(x => { if (half(x) === h) pr.set(x, x.ts + F(x).reduce((s, v, k) => s + v * b[k], 0)); }); } L.push(`-- ajuste ${n} [${cs.join(" | ")}]`); for (const b of BANDS) { const l = o.filter(x => inB(x, b)); if (l.length > 30) L.push(line(`  ${b[0] / 60}-${b[1] / 60}`, l.map(x => pr.get(x) - x.real))); } }
     L.push(`cobertura tabla ${Math.round(100 * o.reduce((s, x) => s + x.cov, 0) / o.length)}% tramos ${r.seg.size}`); { const l = o.filter(x => x.cov > .8); for (const b of BANDS) { const m = l.filter(x => inB(x, b)); if (m.length > 60) for (const k of ["actual", "tabla", "A.5T.5", "A.3T.7", "ritmoPlan"]) L.push(line(`  con tabla ${b[0] / 60}-${b[1] / 60} n=${m.length} ${k}`, m.map(x => V[k](x) - x.real))); } } L.push("-- por línea (2-20 min)"); for (const l of Net.lines) { const s = o.filter(x => x.line === l.i && x.cur - x.now >= 120 && x.cur - x.now < 1200); if (s.length > 40) L.push(`${l.id} n=${s.length} b=${new Set(s.map(x => x.trip)).size} · ` + ["actual", "anclada", "tabla", "A.5T.5", "deriva"].map(v => { const e = s.map(x => V[v](x) - x.real); return `${v} ${Math.round(med(e.map(Math.abs)))}(${Math.round(med(e))})`; }).join(" ")); }
+    L.push("== prueba en el tiempo"); const W = { actual: x => x.cur }; for (const sk of [0, 1]) for (const w of [.3, .5, .7, .9]) W[`T${sk}·${w}c`] = x => x.cur + w * x.tc * (x["T" + sk] - x.cur);
+    for (const b of BANDS) { const l = r.test.filter(x => inB(x, b)); if (l.length < 40) continue; L.push(`-- ${b[0] / 60}-${b[1] / 60} n=${l.length}`); for (const [n, f] of Object.entries(W)) L.push(line(n, l.map(x => f(x) - x.real))); }
+    for (const z of Net.lines) { const l = r.test.filter(x => x.line === z.i && x.cur - x.now >= 120 && x.cur - x.now < 1200); if (l.length > 30) L.push(`${z.id} n=${l.length} b=${new Set(l.map(x => x.trip)).size} ` + ["actual", "T0·0.5c", "T1·0.5c", "T1·0.7c"].map(k => { const e = l.map(x => W[k](x) - x.real); return `${Math.round(med(e.map(Math.abs)))}(${Math.round(med(e))})`; }).join(" ")); }
     return L.join("\n");
   }
-  return { replay, report, V, fit, FEAT, BANDS, med, q, hash };
+  // Tabla compacta: parada>parada|línea mediana n
+  const table = r => [...r.seg].map(([k, l]) => `${k}:${Math.round(med(l.map(z => z[1])))}:${l.length}`).join(";");
+  return { table, replay, report, V, fit, FEAT, BANDS, med, q, hash };
 })();
 if (typeof module !== "undefined") module.exports = Lab;
 else {
@@ -69,7 +77,7 @@ else {
     try { const r = await fetch("/api/live", { cache: "no-store", credentials: "omit" }); if (r.ok) { const d = await r.json(), last = tick.t; if (d.t !== last) { tick.t = d.t; await ask(st("readwrite").add({ n: Date.now() / 1000, d: { t: d.t, v: d.v, u: d.u } })); count++; } } } catch { /* se reintenta */ }
     $("state").textContent = `${count} instantáneas guardadas`; setTimeout(tick, 9000);
   }
-  async function analyse() { $("raw").textContent = "calculando"; await new Promise(f => setTimeout(f, 50)); const all = await ask(st("readonly").getAll()); try { const t = performance.now(), r = Lab.replay(all); $("raw").textContent = `${Math.round((all.at(-1).n - all[0].n) / 60)} min, cálculo ${Math.round(performance.now() - t)} ms\n` + Lab.report(r); } catch (e) { $("raw").textContent = "fallo " + e.message; } }
+  async function analyse() { $("raw").textContent = "calculando"; await new Promise(f => setTimeout(f, 50)); const all = await ask(st("readonly").getAll()); try { const t = performance.now(), r = Lab.replay(all); $("raw").textContent = `${Math.round((all.at(-1).n - all[0].n) / 60)} min, cálculo ${Math.round(performance.now() - t)} ms\n` + Lab.report(r).split('== prueba en el tiempo')[1] + '\nTABLA ' + Lab.table(r); } catch (e) { $("raw").textContent = "fallo " + e.message; } }
   $("go").onclick = analyse;
   const o = indexedDB.open("lab", 1); o.onupgradeneeded = () => o.result.createObjectStore("s", { autoIncrement: true }); o.onsuccess = async () => { db = o.result; count = await ask(st("readonly").count()); tick(); };
 }
