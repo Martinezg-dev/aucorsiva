@@ -14,7 +14,7 @@ const Lab = (() => {
         if (Q && Q.p === p && b.ts > Q.ts && b.ts - Q.ts < 75 && b.m > Q.m && b.m - Q.m < 1500) p.at.forEach((at, i) => {
           const goal = at - 15; if (i === 0 || !(Q.m < goal && goal <= b.m)) return; const real = Q.ts + (b.ts - Q.ts) * (goal - Q.m) / (b.m - Q.m), key = b.trip + "|" + i; arrivals++;
           for (const x of open.get(key) ?? []) if (real > x.now) out.push({ ...x, real, ahead: real - x.now }); open.delete(key);
-          const lk = b.trip, L = last.get(lk); if (L && L.i === i - 1) { const sk = p.stops[i - 1] + ">" + p.stops[i] + "|" + p.line; (seg.get(sk) ?? seg.set(sk, []).get(sk)).push([real, real - L.t]); } last.set(lk, { i, t: real });
+          const lk = b.trip, L = last.get(lk); if (L && L.i === i - 1) { const sk = p.stops[i - 1] + ">" + p.stops[i] + "|" + p.line; (seg.get(sk) ?? seg.set(sk, []).get(sk)).push([real, real - L.t, b.trip]); } last.set(lk, { i, t: real });
         });
         if (Q && Q.p !== p) { pace.delete(b.trip); last.delete(b.trip); }
         if (!Q || b.ts > Q.ts) { prev.set(b.trip, { p, m: b.m, ts: b.ts }); const h = pace.get(b.trip) ?? pace.set(b.trip, []).get(b.trip); h.push([b.ts, secAt(p, b.m)]); while (h.length > 2 && b.ts - h[0][0] > 420) h.shift(); }
@@ -26,13 +26,17 @@ const Lab = (() => {
           let A = raw; if (z && !a) { const g = p.t[z[0] - 1] - s0; A = g > 0 ? b.ts + (z[1] - b.ts) * Math.max(0, T - s0) / g : z[1]; }
           const plan = i ? p.t[i] - p.t[i - 1] : 0, frac = i === next && i ? Math.max(0, Math.min(1, (p.at[i] - b.m) / Math.max(1, p.at[i] - p.at[i - 1]))) : 1, [sg, c] = i ? recent(i, plan) : [0, 0]; hist += sg * frac; cover += c;
           const key = b.trip + "|" + i, l = open.get(key) ?? open.set(key, []).get(key); if (l.length && now - l.at(-1).now < 30 || t - now > 2700) continue;
-          l.push({ now, trip: b.trip, line: p.line, dir: p.dir, i, k: i - next, cur: t, A, P, O: b.ts + (T - s0) * own, H: hist, cover: cover / (i - next + 1), pub, late: h.length ? 0 : 0, dist: p.at[i] - b.m, ts: b.ts, z: z ? z[1] - now : -1 });
+          const o5 = l.find(z => now - z.now <= 330), dr5 = o5 && now - o5.now >= 100 && !o5.zero ? Math.max(-.35, Math.min(.35, (A - o5.A) / (now - o5.now))) : 0;
+          l.push({ drift: dr5, p, next, frac: next ? Math.max(0, Math.min(1, (p.at[next] - b.m) / Math.max(1, p.at[next] - p.at[next - 1]))) : 1, now, trip: b.trip, line: p.line, dir: p.dir, i, k: i - next, cur: t, A, P, O: b.ts + (T - s0) * own, H: hist, cover: cover / (i - next + 1), pub, late: h.length ? 0 : 0, dist: p.at[i] - b.m, ts: b.ts, z: z ? z[1] - now : -1 });
         }
       }
     }
+    // Tiempos reales por tramo de los demás autobuses (sin contar el propio): lo que daría una tabla aprendida.
+    const mean = new Map(); for (const [k, l] of seg) mean.set(k, l);
+    for (const x of out) { let t = x.ts, c = 0, n = 0; for (let j = Math.max(1, x.next); j <= x.i; j++) { const plan = x.p.t[j] - x.p.t[j - 1], l = (mean.get(x.p.stops[j - 1] + ">" + x.p.stops[j] + "|" + x.p.line) ?? []).filter(z => z[2] !== x.trip), f = j === x.next ? x.frac : 1; n++; if (l.length) { const s = l.map(z => z[1]).sort((a, b) => a - b), m = s[Math.floor(s.length / 2)]; t += f * (m * l.length + plan * .7) / (l.length + .7); c++; } else t += f * plan; } x.H2 = t; x.cov = c / n; }
     return { out, arrivals, seg };
   }
-  const V = { actual: x => x.cur, anclada: x => x.A, ritmoPlan: x => x.P, ritmoBus: x => x.O, historia: x => x.H, "A.7P.3": x => .7 * x.A + .3 * x.P, "A.5P.5": x => .5 * x.A + .5 * x.P, "A.3P.7": x => .3 * x.A + .7 * x.P, "A.5H.5": x => .5 * x.A + .5 * x.H, "A.3H.7": x => .3 * x.A + .7 * x.H, "A.5O.5": x => .5 * x.A + .5 * x.O };
+  const V = { actual: x => x.cur, anclada: x => x.A, ritmoPlan: x => x.P, ritmoBus: x => x.O, historia: x => x.H, "A.7P.3": x => .7 * x.A + .3 * x.P, "A.5P.5": x => .5 * x.A + .5 * x.P, "A.3P.7": x => .3 * x.A + .7 * x.P, "A.5H.5": x => .5 * x.A + .5 * x.H, "A.3H.7": x => .3 * x.A + .7 * x.H, "A.5O.5": x => .5 * x.A + .5 * x.O, tabla: x => x.H2, "A.5T.5": x => .5 * x.A + .5 * x.H2, "A.3T.7": x => .3 * x.A + .7 * x.H2, deriva: x => x.A + x.drift * Math.max(0, x.A - x.now), derivaM: x => x.A + .5 * x.drift * Math.max(0, x.A - x.now), "T+derivaM": x => .5 * x.A + .5 * x.H2 + .4 * x.drift * Math.max(0, x.A - x.now) };
   const line = (n, e) => { const a = e.map(Math.abs); return `${n}: ${Math.round(med(a))}s sesgo${Math.round(med(e))} 1m${Math.round(a.filter(x => x <= 60).length / a.length * 100)} 2m${Math.round(a.filter(x => x <= 120).length / a.length * 100)} p80=${Math.round(q(a, .8))}`; };
   // Regresión robusta (mínimo error absoluto) por repesado.
   function fit(l, F) {
@@ -44,7 +48,7 @@ const Lab = (() => {
     }
     return b;
   }
-  const FEAT = { AP: x => [1, x.A - x.ts, x.P - x.ts], APO: x => [1, x.A - x.ts, x.P - x.ts, x.O - x.ts], APH: x => [1, x.A - x.ts, x.P - x.ts, x.H - x.ts], APHO: x => [1, x.A - x.ts, x.P - x.ts, x.H - x.ts, x.O - x.ts], APk: x => [1, x.A - x.ts, x.P - x.ts, x.k, x.dist / 1000] };
+  const FEAT = { AP: x => [1, x.A - x.ts, x.P - x.ts], APO: x => [1, x.A - x.ts, x.P - x.ts, x.O - x.ts], APH: x => [1, x.A - x.ts, x.P - x.ts, x.H - x.ts], APHO: x => [1, x.A - x.ts, x.P - x.ts, x.H - x.ts, x.O - x.ts], APT: x => [1, x.A - x.ts, x.P - x.ts, x.H2 - x.ts], APTOD: x => [1, x.A - x.ts, x.P - x.ts, x.H2 - x.ts, x.O - x.ts, x.drift * (x.A - x.now)], APk: x => [1, x.A - x.ts, x.P - x.ts, x.k, x.dist / 1000] };
   function report(r) {
     const o = r.out, L = [`llegadas ${r.arrivals} previsiones ${o.length} autobuses ${new Set(o.map(x => x.trip)).size}`]; if (o.length < 200) return L.join("\n");
     // El tramo se elige por lo previsto, no por lo que tardó: es lo que ve quien mira la app.
@@ -52,7 +56,7 @@ const Lab = (() => {
     for (const b of BANDS) { const l = o.filter(x => inB(x, b)); if (l.length < 30) continue; L.push(`== previsto ${b[0] / 60}-${b[1] / 60} min n=${l.length}`); for (const [n, f] of Object.entries(V)) L.push(line(n, l.map(x => f(x) - x.real))); }
     const half = x => hash(x.trip) & 1;
     for (const [n, F] of Object.entries(FEAT)) { const pr = new Map(), cs = []; for (const h of [0, 1]) { const tr = o.filter(x => half(x) !== h), b = fit(tr, F); cs.push(b.map(v => v.toFixed(2)).join(",")); o.forEach(x => { if (half(x) === h) pr.set(x, x.ts + F(x).reduce((s, v, k) => s + v * b[k], 0)); }); } L.push(`-- ajuste ${n} [${cs.join(" | ")}]`); for (const b of BANDS) { const l = o.filter(x => inB(x, b)); if (l.length > 30) L.push(line(`  ${b[0] / 60}-${b[1] / 60}`, l.map(x => pr.get(x) - x.real))); } }
-    L.push("-- por línea (2-20 min)"); for (const l of Net.lines) { const s = o.filter(x => x.line === l.i && x.cur - x.now >= 120 && x.cur - x.now < 1200); if (s.length > 40) L.push(`${l.id} n=${s.length} b=${new Set(s.map(x => x.trip)).size} · ` + ["actual", "anclada", "ritmoPlan", "ritmoBus", "historia"].map(v => { const e = s.map(x => V[v](x) - x.real); return `${v} ${Math.round(med(e.map(Math.abs)))}(${Math.round(med(e))})`; }).join(" ")); }
+    L.push(`cobertura tabla ${Math.round(100 * o.reduce((s, x) => s + x.cov, 0) / o.length)}% tramos ${r.seg.size}`); { const l = o.filter(x => x.cov > .8); for (const b of BANDS) { const m = l.filter(x => inB(x, b)); if (m.length > 60) for (const k of ["actual", "tabla", "A.5T.5", "A.3T.7", "ritmoPlan"]) L.push(line(`  con tabla ${b[0] / 60}-${b[1] / 60} n=${m.length} ${k}`, m.map(x => V[k](x) - x.real))); } } L.push("-- por línea (2-20 min)"); for (const l of Net.lines) { const s = o.filter(x => x.line === l.i && x.cur - x.now >= 120 && x.cur - x.now < 1200); if (s.length > 40) L.push(`${l.id} n=${s.length} b=${new Set(s.map(x => x.trip)).size} · ` + ["actual", "anclada", "tabla", "A.5T.5", "deriva"].map(v => { const e = s.map(x => V[v](x) - x.real); return `${v} ${Math.round(med(e.map(Math.abs)))}(${Math.round(med(e))})`; }).join(" ")); }
     return L.join("\n");
   }
   return { replay, report, V, fit, FEAT, BANDS, med, q, hash };
