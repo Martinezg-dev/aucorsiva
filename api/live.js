@@ -77,6 +77,7 @@ async function load() {
 export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8"); res.setHeader("X-Content-Type-Options", "nosniff");
   if (req.method !== "GET" && req.method !== "HEAD") { res.statusCode = 405; return res.end('{"error":"método no permitido"}'); }
+  if (req.url.includes("?")) { res.statusCode = 400; res.setHeader("Cache-Control", "public, max-age=0, s-maxage=3600"); return res.end('{"error":"sin parámetros"}'); }
   try {
     if (!cache || Date.now() - cache.at > TTL) { busy ||= load().then(body => { cache = { at: Date.now(), body }; }).finally(() => { busy = null; }); await busy; }
     res.setHeader("Cache-Control", "public, max-age=0, s-maxage=4, stale-while-revalidate=4"); res.statusCode = 200; res.end(cache.body);
