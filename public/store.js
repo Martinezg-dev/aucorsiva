@@ -25,6 +25,8 @@ const Store = (() => {
   }
   let ok = true, data = blank();
   try { data = clean(JSON.parse(localStorage.getItem(KEY))); } catch { ok = false; }
+  let asked = false; // pide que el sistema no borre los datos por falta de uso
+  const keep = () => { if (!asked) { asked = true; navigator.storage?.persist?.().catch(() => {}); } };
   function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); ok = true; } catch { ok = false; } return ok; }
   save();
   const balance = log => {
@@ -34,7 +36,7 @@ const Store = (() => {
   };
   const cents = txt => { const m = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(String(txt).trim()); return m ? +m[1] * 100 + +((m[2] || "0").padEnd(2, "0")) : null; };
   return { clean, cents, balance, save, get ok() { return ok; }, get data() { return data; },
-    add(e) { data.log.push(e); return save(); },
+    add(e) { data.log.push(e); keep(); return save(); },
     remove(e) { data.log = data.log.filter(x => x !== e); return save(); },
     wipe() { data = blank(); try { localStorage.removeItem(KEY); } catch { ok = false; } } };
 })();

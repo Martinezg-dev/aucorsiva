@@ -1,6 +1,6 @@
 "use strict";
 // Instalación y uso sin conexión.
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register(window.trustedTypes ? trustedTypes.createPolicy("aucorsiva", { createScriptURL: () => "sw.js" }).createScriptURL("") : "sw.js").catch(() => {});
 {
   const installed = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches, KEY = "aucorsiva.hint"; let seen = false;
   try { seen = localStorage.getItem(KEY) === "1"; } catch { /* sin almacenamiento */ }

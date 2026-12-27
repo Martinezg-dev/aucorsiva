@@ -1,6 +1,6 @@
 "use strict";
 // Guarda la app entera para usarla sin conexión. Solo atiende archivos propios.
-const CACHE = "aucorsiva-230bb5b1c689", FILES = ["./", "app.css", "app.js", "data.js", "engine.js", "fonts.css", "icon-180.png", "icon-192.png", "icon-512.png", "index.html", "live.js", "manifest.webmanifest", "map.js", "medir.html", "medir.js", "net.js", "pwa.js", "rt.js", "store.js", "urban.js"];
+const CACHE = "aucorsiva-9369d28323a6", FILES = ["./", "app.css", "app.js", "data.js", "engine.js", "fonts.css", "icon-180.png", "icon-192.png", "icon-512.png", "index.html", "live.js", "manifest.webmanifest", "map.js", "medir.html", "medir.js", "net.js", "pwa.js", "rt.js", "store.js", "urban.js"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith("aucorsiva-") && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
