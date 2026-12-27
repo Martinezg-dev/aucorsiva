@@ -285,8 +285,8 @@
   function render(top) {
     const v = $("view"), f = document.activeElement?.id, y = top === true ? 0 : v.scrollTop, cl = v.querySelector(".chips")?.scrollLeft ?? 0; document.body.dataset.view = ui.view;
     v.replaceChildren(...views[ui.view]().flat().filter(Boolean)); v.scrollTop = y; const c = v.querySelector(".chips"); if (c) c.scrollLeft = cl;
-    tabs(); tint(); if (top === true && !calm.matches && shown !== null) enter(v, Math.sign(Object.keys(TABS).indexOf(ui.view) - Object.keys(TABS).indexOf(shown))); shown = ui.view; edge();
-    const map = ui.view === "mapa" || innerWidth >= 960; BusMap.awake(map); if (map) mapCtl(); pillTick(); if (f && !$("sheet").open && !$("search").open) $(f)?.focus({ preventScroll: true });
+    tabs(); tint(); if (top === true && !calm.matches && shown !== null) enter(v, Math.sign(Object.keys(TABS).indexOf(ui.view) - Object.keys(TABS).indexOf(shown))); const was = shown; shown = ui.view; edge();
+    const map = ui.view === "mapa" || innerWidth >= 960; BusMap.awake(map); if (map) mapCtl(); if (top === true && ui.view === "mapa" && !calm.matches && was !== "mapa") [...$("mapctl").children].forEach(e => e.animate([{ opacity: 0, transform: `translateY(${e.id === "mapfoot" ? 14 : -10}px)` }, { opacity: 1, transform: "none" }], { duration: 320, easing: SPRING })); pillTick(); if (f && !$("sheet").open && !$("search").open) $(f)?.focus({ preventScroll: true });
   }
   let shown = null, lens = null;
   function tabs() {
@@ -297,7 +297,7 @@
     if (old !== k && !calm.matches) lens.animate([{ transform: pos(old) }, { transform: `${pos((old + k) / 2)} scale(1.14,.94)`, offset: .4 }, { transform: pos(k) }], { duration: 420, easing: SPRING });
   }
   // Entrada suave del contenido, solo al cambiar de pantalla: nunca con los refrescos del directo.
-  function enter(v, dir) { [...v.children].slice(0, 9).forEach((e, i) => e.animate([{ opacity: 0, transform: dir ? `translateX(${dir * 22}px)` : "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: i * 18, easing: SPRING, fill: "backwards" })); if (ui.view === "mapa") $("mapctl").animate([{ opacity: 0, transform: "translateY(-10px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: SPRING }); }
+  function enter(v, dir) { [...v.children].slice(0, 9).forEach((e, i) => e.animate([{ opacity: 0, transform: dir ? `translateX(${dir * 22}px)` : "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 320, delay: i * 18, easing: SPRING, fill: "backwards" })); }
   const tint = () => document.body.style.setProperty("--amb", ui.view === "tarjeta" ? "#e8304f" : ui.view === "lineas" && ui.line !== null ? N.lines[ui.line].color : ui.view === "salidas" ? $("view").querySelector(".hero")?.style.getPropertyValue("--c") || "#1f45e0" : "#1f45e0");
   const edge = () => { const on = $("view").scrollTop > 46 && ui.view !== "mapa"; $("edge").classList.toggle("on", on); if (on) $("edge").firstElementChild.textContent = ui.view === "lineas" && ui.line !== null ? "Línea " + N.lines[ui.line].id : TABS[ui.view][0]; };
   function swipe(d) {
