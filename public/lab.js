@@ -65,8 +65,8 @@ const Lab = (() => {
     for (const z of Net.lines) { const l = r.test.filter(x => x.line === z.i && x.cur - x.now >= 120 && x.cur - x.now < 1200); if (l.length > 30) L.push(`${z.id} n=${l.length} b=${new Set(l.map(x => x.trip)).size} ` + ["actual", "T0·0.5c", "T1·0.5c", "T1·0.7c"].map(k => { const e = l.map(x => W[k](x) - x.real); return `${Math.round(med(e.map(Math.abs)))}(${Math.round(med(e))})`; }).join(" ")); }
     return L.join("\n");
   }
-  // Tabla compacta: parada>parada|línea mediana n
-  const table = r => [...r.seg].map(([k, l]) => `${k}:${Math.round(med(l.map(z => z[1])))}:${l.length}`).join(";");
+  // Tabla compacta por línea: % real/previsto de cada tramo nuevo, en el orden de los recorridos; 0 = sin datos. Con suma de control.
+  const table = r => { const by = new Map(), done = new Set(); for (const list of Live.pats.values()) for (const p of list) for (let j = 1; j < p.stops.length; j++) { const k = p.stops[j - 1] + ">" + p.stops[j] + "|" + p.line; if (done.has(k)) continue; done.add(k); const l = r.seg.get(k) ?? [], plan = p.t[j] - p.t[j - 1]; let v = l.length > 1 && plan > 0 ? Math.round(100 * (med(l.map(z => z[1])) * l.length + plan * .7) / (l.length + .7) / plan) : 0; if (v < 30 || v > 300) v = 0; (by.get(p.line) ?? by.set(p.line, []).get(p.line)).push(v); } return [...by].map(([k, l]) => l.some(v => v) ? `${k}=${l.join(" ")} #${l.reduce((h, v) => (h * 31 + v) % 99991, 7)}` : "").filter(Boolean).join("\n"); };
   return { table, replay, report, V, fit, FEAT, BANDS, med, q, hash };
 })();
 if (typeof module !== "undefined") module.exports = Lab;
