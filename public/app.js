@@ -23,6 +23,12 @@
   const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const now = (t = Live.clock()) => { const p = Object.fromEntries(madrid.formatToParts(t).map(x => [x.type, x.value])); const min = +p.hour * 60 + +p.minute; return { day: +(p.year + p.month + p.day), min, f: min + (t / 1000 % 60) / 60 }; };
   const epochMin = t => now().f + (t - Live.clock() / 1000) / 60;
+  // Hora de una llegada en directo. Un autobús que aún no ha salido no puede pasar antes de su hora fija.
+  function onTime(a, line, dir, stop, day) {
+    const at = epochMin(a.t), l = N.lines[line], s = a.bus ? null : N.sched(l, dir, day); if (!s?.t) return at;
+    const off = l.dirs[dir].off[l.dirs[dir].stops.indexOf(stop)] ?? 0, due = s.t.filter(x => N.usable(x[1], day)).map(x => x[0] + off).sort((x, y) => Math.abs(x - at) - Math.abs(y - at))[0];
+    return due > at && due - at <= 25 ? due : at;
+  }
   const when = (d, n) => d === n ? "hoy" : d === E.addDays(n, 1) ? "mañana" : "el " + short(d);
   const badge = (l, sm) => h("span", { class: sm ? "badge sm" : "badge", line: l }, l.id);
   const S = () => Store.data, place = k => N.placeOf[N.stops.findIndex(s => s.key === k)];
@@ -95,7 +101,8 @@
         h("p", {}, first.live ? [h("span", { class: "on-air" }, "En directo"), `. Llega ${first.wait >= 10 ? "sobre las" : "a las"} ${hm(first.at)}. `, late ? [h("b", {}, `Andando (${S().walk} min) no llegas. `), sure(first) ? `El siguiente, a las ${hm(first.then)}.` : gap(first) ? `Pasa cada ${gap(first)} min.` : ""] : h("b", {}, leave - spare >= 1 ? `Sal a las ${hm((first.at - S().walk - spare + 1440) % 1440)}, con margen.` : "Sal ya.")] : exact ? [`Pasa ${when(first.day, n.day)} ${first.approx ? "sobre las" : "a las"} ${hm(first.at)}. `, first.wait < 1440 && h("b", {}, late && !first.freq ? `Andando (${S().walk} min) no llegas.${first.then !== null && first.then !== undefined ? ` El siguiente, a las ${hm(first.then)}.` : ""}` : leave > 0 ? `Sal a las ${hm((first.at - S().walk + 1440) % 1440)}.` : "Sal ya.")] : [`Pasa cada ${first.freq} minutos. `, h("b", {}, `Como mucho, a las ${hm(n.min + first.max)}.`)]),
         first.live ? (first.away !== null || first.occ !== null) && h("div", {}, first.away !== null && h("div", { class: "track", "aria-hidden": "true" }, Array.from({ length: Math.min(6, first.away + 2) }, (_, i) => [i > 0 && h("i"), h("span", { class: i === 0 ? "bus" : i === Math.min(6, first.away + 2) - 1 ? "me" : "" })])), h("p", { class: "gap" }, h("b", {}, [stopsAway(first.away), occ(first.occ)].filter(Boolean).join(" · ").replace(/^./, c => c.toUpperCase())))) : h("div", { class: "track", "aria-hidden": "true" }, [0, 1, 2, 3, 4, 5].map(i => [i > 0 && h("i"), h("span", { class: i === me ? "me" : "" })]))));
       const act = h("div", { class: "btns gap" }, h("button", { class: "b", id: "fav", "aria-pressed": String(isFav(ui.place)), onclick: () => { toggleFav(ui.place); render(); } }, isFav(ui.place) ? "★ Favorita" : "☆ Guardar"), h("button", { class: "b", onclick: () => showPlace(ui.place) }, "Ver en el mapa"));
-      for (const a of Live.on ? Live.state.alerts : []) if (P.lines.some(i => a.lines.includes(i))) out.push(h("p", { class: "note warn gap" }, h("b", {}, a.title + ". "), a.body));
+      const al = Live.on ? Live.state.alerts.filter(a => P.lines.some(i => a.lines.includes(i))) : [], hit = [...new Set(al.flatMap(a => a.lines))].filter(i => P.lines.includes(i)).sort((a, b) => a - b).map(i => N.lines[i].id);
+      if (al.length) out.push(h("details", { class: "note warn gap alerts" }, h("summary", {}, h("span", {}, al.length === 1 ? "1 aviso" : `${al.length} avisos`, ` en ${hit.length === 1 ? "la línea" : "las líneas"} ${hit.join(", ").replace(/, ([^,]*)$/, " y $1")}`)), h("ul", { class: "stack" }, al.map(a => h("li", {}, h("b", {}, a.title.replace(/\.$/, "") + ". "), a.body)))));
       out.push(act, spots(), h("h2", {}, P.name)); const warn = dayWarning(n.day); if (warn) out.push(warn, h("p", { class: "gap" }));
       if (today.length) out.push(h("ul", { class: "card list" }, today.map(r => row(r, ui.place))));
       if (later.length) out.push(h("h2", {}, today.length ? "Ya no pasan hoy" : "Próximo servicio"), h("ul", { class: "card list" }, later.map(r => row(r, ui.place))));
@@ -238,7 +245,7 @@
     else if (s.f) body = h("p", { class: "note" }, `Por esta parada pasa entre las ${hm(s.f[0] + d.off[r.i])} y las ${hm(s.f[1] + d.off[r.i])}, ${s.f[2] === s.f[3] ? `cada ${s.f[2]} min.` : `cada ${s.f[2]} min por la mañana y cada ${s.f[3]} por la tarde.`}`);
     else body = h("div", { class: "card pad" }, h("p", {}, h("b", {}, `Horas aproximadas en esta parada, ${when(r.day, n.day)}`)), h("div", { class: "times num gap", line: l }, s.t.filter(t => N.usable(t[1], day)).map(t => { const a = t[0] + d.off[r.i]; return h("span", { class: a === at ? "next" : a < at ? "past" : "" }, hm(a)); })));
     const lv = r.live ? Live.at(r.stop, l.i, r.dir).filter(a => a.t > Live.clock() / 1000 - 20) : [];
-    if (lv.length) body = [h("ul", { class: "card list" }, lv.map(a => h("li", {}, h("button", { class: "item", disabled: !a.bus, onclick: () => busSheet(a.trip) }, badge(l), h("span", { class: "t" }, h("b", {}, "Llega a las " + hm(epochMin(a.t))), h("small", {}, a.bus ? [stopsAway(a.away), occ(a.occ)].filter(Boolean).join(" · ") : "Todavía no ha salido")), h("span", { class: "r num" }, Math.max(0, Math.floor((a.t - Live.clock() / 1000) / 60 + .15)), h("i", {}, "min")))))), body];
+    if (lv.length) body = [h("ul", { class: "card list" }, lv.map(a => { const at = onTime(a, l.i, r.dir, r.stop, n.day); return h("li", {}, h("button", { class: "item", disabled: !a.bus, onclick: () => busSheet(a.trip) }, badge(l), h("span", { class: "t" }, h("b", {}, "Llega a las " + hm(at)), h("small", {}, a.bus ? [stopsAway(a.away), occ(a.occ)].filter(Boolean).join(" · ") : "Todavía no ha salido")), h("span", { class: "r num" }, Math.max(0, Math.floor(at - now().f + .15)), h("i", {}, "min")))); })), body];
     again = r.live ? () => rowSheet(r, p) : null;
     sheet(`${l.id} a ${r.dest}`, N.stops[r.stop].name + (N.stops[r.stop].code ? ` · parada ${N.stops[r.stop].code}` : ""), body, h("div", { class: "btns" }, h("button", { class: "b p", onclick: () => { shut($("sheet")); openLine(l.i, r.dir); } }, "Ver la línea"), h("button", { class: "b", onclick: () => { shut($("sheet")); showPlace(p); } }, "En el mapa")), h("p", { class: "s" }, ext(`https://aucorsa.es/linea/${l.id.toLowerCase()}/`, "Ver en la web de Aucorsa")), h("div", { class: "card pad" }, stopList(l, d.stops.slice(r.i).map((x, k) => [x, k ? `+${d.off[r.i + k] - d.off[r.i]} min` : ""]))));
   }
@@ -318,7 +325,7 @@
     if (!["salidas", "ir"].includes(ui.view) && !(ui.view === "lineas" && ui.line === null) || locating || ["SELECT", "INPUT"].includes(document.activeElement?.tagName)) return;
     const v = $("view"), kids = views[ui.view]().flat().filter(Boolean), old = [...v.children], id = document.activeElement?.id, num = v.querySelector(".hero .big")?.textContent;
     if (kids.length !== old.length) { const y = v.scrollTop, x = v.querySelector(".chips")?.scrollLeft ?? 0; v.replaceChildren(...kids); v.scrollTop = y; if (v.querySelector(".chips")) v.querySelector(".chips").scrollLeft = x; }
-    else kids.forEach((k, i) => { if (old[i].id !== "pill" && !old[i].isEqualNode(k)) old[i].replaceWith(k); });
+    else kids.forEach((k, i) => { if (k.tagName === "DETAILS" && old[i].tagName === "DETAILS") k.open = old[i].open; if (old[i].id !== "pill" && !old[i].isEqualNode(k)) old[i].replaceWith(k); });
     const big = v.querySelector(".hero .big"); if (big && num !== undefined && big.textContent !== num && !calm.matches) big.animate([{ opacity: .15, transform: "translateY(10px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 360, easing: SPRING });
     if (ui.view === "salidas") tint(); if (id && document.activeElement === document.body) $(id)?.focus({ preventScroll: true }); pillTick();
   }
@@ -363,7 +370,7 @@
     setTimeout(() => (window.requestIdleCallback ?? setTimeout)(() => BusMap.warm()), 1300); // el mapa queda pintado antes de abrirlo
     const vv = window.visualViewport, kb = () => document.documentElement.style.setProperty("--kb", Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) + "px"); vv?.addEventListener("resize", kb); vv?.addEventListener("scroll", kb);
     const src = document.querySelector('meta[name="aucorsiva-live"]')?.content;
-    if (src) { N.api.live = (line, dir, stop, day, min) => { const t = Live.clock() / 1000, n = now(); if (day !== n.day || !Live.fresh(t)) return null; const a = Live.at(stop, line, dir).find(a => n.f + (a.t - t) / 60 >= min - .35); return a ? { at: Math.max(min, n.f + (a.t - t) / 60), live: true, away: a.away, occ: a.occ, trip: a.trip } : null; };
+    if (src) { N.api.live = (line, dir, stop, day, min) => { const t = Live.clock() / 1000, n = now(); if (day !== n.day || !Live.fresh(t)) return null; const a = Live.at(stop, line, dir).find(a => n.f + (a.t - t) / 60 >= min - .35); if (!a) return null; return { at: Math.max(min, onTime(a, line, dir, stop, day)), live: true, away: a.away, occ: a.occ, trip: a.trip }; };
       N.api.reach = (trip, i, from) => { const b = Live.state.buses.find(x => x.trip === trip), x = b?.p && b.p.stops[i] === N.lines[b.line].dirs[b.p.dir].stops[i] ? b.times?.find(y => y[0] === i) : null, at = x ? epochMin(x[1]) : 0; return at > from ? at : 0; };
       BusMap.streets("/mapa/"); $("credit").hidden = false;
       Live.start(src, () => { soften(); mapTick(); pillTick(); }); setInterval(() => { if (!document.hidden) pillTick(); }, 1000); setInterval(() => { if (!document.hidden) { soften(); mapTick(); } }, 5000); render(); }
