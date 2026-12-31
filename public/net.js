@@ -2,7 +2,8 @@
 // Une las dos redes: Consorcio (hora exacta por viaje) y Aucorsa (hora de cabecera o frecuencia). Sin DOM ni red.
 const Net = (() => {
   const E = Engine, C0 = DATA.stops.length, WALK = 60; // metros por minuto, ya con rodeos
-  const tidy = s => s.trim().replace(/([\s\d])V$/, (_, a) => (a === " " ? "" : a)).replace(/ De /g, " de ").replace(/ Del /g, " del ").replace(/ La /g, " la ").replace("Villlaviciosa", "Villaviciosa").replace("Villlarubia", "Villarrubia").trim();
+  const tidy = s => s.trim().replace(/([\s\d])V$/, (_, a) => (a === " " ? "" : a)).replace(/ De /g, " de ").replace(/ Del /g, " del ").replace(/ La /g, " la ").replace("Villlaviciosa", "Villaviciosa").replace("Villlarubia", "Villarrubia")
+    .replace(/\b(Ii|Iii|Iv|Vi|Vii|Viii|Ix|Xi|Xii|Xiii|Xiv|Xv)\b/g, x => x.toUpperCase()).replace(/\s+([.,)])/g, "$1").replace(/\(\s+/g, "(").replace(/(\S)\(/g, "$1 (").replace(/\b(Avda|Sta|Fdez|Esc)\.?(?=[A-ZÁÉÍÓÚ]|\s)/g, "$1.").replace(/\.(?=[A-ZÁÉÍÓÚ][a-zñáéíóú]{3})/g, ". ").replace(/\bAvda\.(?=\S)/g, "Avda. ").replace(/ De (?=[A-Z])/g, " de ").replace(/ Y (?=[A-ZO])/g, " y ").replace(/´/g, "’").replace(/\b(D|d)e Los\b/g, "de los").replace(/\s{2,}/g, " ").trim();
   const stops = [
     ...DATA.stops.map(s => ({ key: s[0], code: null, name: tidy(s[1]), lat: s[2], lon: s[3], town: s[4] })),
     ...URBAN.stops.map(s => ({ key: "A" + s[0], code: s[0], name: tidy(s[1]).replace(/^Renfe\s?[-–]\s?/, "Renfe – "), lat: s[2], lon: s[3], town: null }))
@@ -34,9 +35,20 @@ const Net = (() => {
   const NOON = 15 * 60, DAWN = 180;
   const dayType = n => { const w = E.weekday(n); return w === 6 || E.HOLIDAYS.has(n) ? 2 : w === 5 ? 1 : 0; };
   const holidays = n => (n >= 20261223 && n <= 20270106); // vacaciones escolares de Navidad: sin servicio lectivo
+  // Nochebuena y Nochevieja: última salida desde cabecera publicada en 2025 (y casi igual en 2023). La vuelta conserva su desfase habitual.
+  const EVE = { 11: 1215, E: 1185, N: 1140, N1: 1215, O1: 1175, O2: 1185, T: 1185 }, eve = n => n % 10000 === 1224 || n % 10000 === 1231, short = new Map();
+  const lastOf = s => s.f ? s.f[1] : s.t.at(-1)[0];
   function sched(l, d, n) {
     if (l.id === "RB" && holidays(n)) return null;
-    return l.dirs[d].sched[dayType(n)];
+    const type = dayType(n), s = l.dirs[d].sched[type]; if (!s || !eve(n)) return s;
+    const key = l.i + "|" + d + "|" + type; if (short.has(key)) return short.get(key);
+    const out = l.dirs[0].sched[type], cut = (EVE[l.id] ?? 1200) + (d && out ? Math.max(0, lastOf(s) - lastOf(out)) : 0);
+    let r; if (s.f) r = { ...s, f: [s.f[0], Math.min(s.f[1], cut), s.f[2], s.f[3]] };
+    else { // con horas fijas, la última ida es la publicada y su vuelta sale al terminarla
+      const go = EVE[l.id] ?? 1200, turn = l.dirs[0].off.at(-1), extra = EVE[l.id] && out && !out.t.some(t => t[0] === go), end = d ? go + turn + 10 : go;
+      const t = s.t.filter(t => t[0] <= end); if (extra) t.push([d ? go + turn : go, ""]); r = t.length ? { ...s, t } : null;
+    }
+    short.set(key, r); return r;
   }
   const usable = (f, n) => f !== "x" && !(f === "v" && E.weekday(n) !== 4);
   // Primer paso por la parada i a partir de min. freq indica «cada N minutos»; at es entonces la hora esperada.
@@ -89,7 +101,7 @@ const Net = (() => {
   function route(src, dst, n, min, ban = new Set()) {
     const N = stops.length, INF = 1e9; let prev = new Float64Array(N).fill(INF); const R = [null], W = [null]; let found = [];
     src.forEach((w, s) => { prev[s] = min + w; }); let bestEnd = INF;
-    const trips = E.dayTrips(n);
+    const trips = E.dayTrips(n), foot = (k, s) => k === 1 ? src.get(s) ?? 99 : 0; // en la primera subida, el mismo autobús se coge donde menos andes
     for (let k = 1; k <= 3; k++) {
       const cur = prev.slice(), r = new Map(), slack = k > 1 ? 2 : 0;
       const put = (s, a, x) => { if (a < cur[s] && a < bestEnd) { cur[s] = a; r.set(s, x); } };
@@ -98,17 +110,17 @@ const Net = (() => {
           d.stops.forEach((st, i) => {
             const a = b ? (b.live && api.reach?.(b.trip, i, b.at)) || b.at - d.off[b.i] + d.off[i] : 0;
             if (b) put(st, a, { line: l, dir: di, a: b.i, b: i, dep: b.at, arr: a, freq: b.freq, live: b.live, tid: b.trip, from: d.stops[b.i], to: st });
-            if (prev[st] < INF) { const x = depart(l, di, i, n, prev[st] + slack); if (x && (!b || x.at - d.off[i] < b.at - d.off[b.i])) b = { ...x, i }; }
+            if (prev[st] < INF) { const x = depart(l, di, i, n, prev[st] + slack); if (x && (!b || (x.live && b.live && x.trip === b.trip ? foot(k, st) < foot(k, d.stops[b.i]) : x.at - d.off[i] + (x.live ? 0 : .8 * foot(k, st)) < b.at - d.off[b.i] + (b.live ? 0 : .8 * foot(k, d.stops[b.i]))))) b = { ...x, i }; }
           });
         } else for (const [day, back] of min < DAWN ? [[E.addDays(n, -1), 1440], [n, 0]] : [[n, 0]]) for (const t of sched(l, di, day)?.t ?? []) { if (!usable(t[1], day)) continue; let b = -1; const t0 = t[0] - back;
           d.stops.forEach((st, i) => { const a = t0 + d.off[i];
             if (b >= 0) put(st, a, { line: l, dir: di, a: b, b: i, dep: t0 + d.off[b], arr: a, from: d.stops[b], to: st, flag: t[1] });
-            else if (prev[st] + slack <= a) b = i; }); }
+            if (prev[st] + slack <= a && (b < 0 || k === 1 && foot(k, st) < foot(k, d.stops[b]))) b = i; }); }
       });
       for (const t of trips) { const p = DATA.patterns[t.p], l = byRoute[p[0]]; if (k === 1 && ban.has(l.i)) continue; let b = -1;
         p[3].forEach((st, i) => { const a = t.start + p[4][i];
           if (b >= 0) put(st, a, { line: l, dir: p[1], a: b, b: i, dep: t.start + p[4][b], arr: a, from: p[3][b], to: st, trip: t });
-          else if (!p[5].includes(i) && prev[st] + slack <= a) b = i; }); }
+          if (!p[5].includes(i) && prev[st] + slack <= a && (b < 0 || k === 1 && foot(k, st) < foot(k, p[3][b]))) b = i; }); }
       const w = new Map();
       for (const [s, x] of r) for (const [j, m] of neighbours(s)) if (x.arr + m < cur[j]) { cur[j] = x.arr + m; w.set(j, s); }
       R[k] = r; W[k] = w;
@@ -135,8 +147,10 @@ const Net = (() => {
     });
     return { card, single, approx: legs.length > 1 || legs.some(x => x.line.net === "A" && !/^\d+$|^C2$/.test(x.line.id)) };
   }
+  // Desde donde estás: paradas a las que llegas andando, con sus minutos.
+  const reachable = me => { const l = stops.map((s, i) => [i, metres(me, s)]).sort((a, b) => a[1] - b[1]); return new Map(l.filter(([, m], k) => m <= 900 || k < 4 && m <= 2500).map(([i, m]) => [i, Math.max(1, Math.ceil(m / WALK))])); };
   function plan(from, to, n, min) {
-    const src = around(from), dst = around(to), out = [], ban = new Set(), seen = new Set();
+    const src = from instanceof Map ? from : around(from), dst = around(to), out = [], ban = new Set(), seen = new Set();
     for (let k = 0; k < 4; k++) {
       const got = route(src, dst, n, min, ban); if (!got.length) break;
       for (const j of got) { const key = j.legs.map(x => x.line.i).join(); if (!seen.has(key)) { seen.add(key); out.push({ ...j, ...price(j.legs) }); } }
@@ -161,6 +175,6 @@ const Net = (() => {
   const shapes = [];
   lines.forEach(l => { if (l.net === "A") l.dirs.forEach((d, di) => shapes.push({ id: "a" + l.i + di, line: l.i, pts: d.pts })); });
   E.lines.forEach((pts, i) => shapes.push({ id: "c" + i, line: byRoute[DATA.patterns.find(p => p[2] === i)[0]].i, pts }));
-  return { api, stops, lines, places, placeOf, lineSet, norm, metres, dayType, sched, usable, headway, depart, board, plan, running, shapes, C0, NOON, holidays };
+  return { api, stops, lines, places, placeOf, lineSet, norm, metres, dayType, sched, usable, headway, depart, board, plan, reachable, running, shapes, C0, NOON, holidays, eve };
 })();
 if (typeof module !== "undefined") module.exports = Net;

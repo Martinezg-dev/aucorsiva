@@ -2,7 +2,7 @@
 // Interfaz. Regla de seguridad: todo texto entra como nodo de texto, nunca como HTML.
 {
   const E = Engine, N = Net, $ = id => document.getElementById(id), SVG = "http://www.w3.org/2000/svg";
-  const PATH = { clock: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 7.5V12l3 2", map: "M9 4 3 6.5v13L9 17l6 2.5 6-2.5V4l-6 2.5zM9 4v13M15 6.500v13", go: "M6 20a2 2 0 1 0 0-4a2 2 0 0 0 0 4M18 8a2 2 0 1 0 0-4a2 2 0 0 0 0 4M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7", bus: "M6 4h12a2 2 0 0 1 2 2v11H4V6a2 2 0 0 1 2-2M4 11h16M7 17v3M17 17v3M8 14h.01M16 14h.01", card: "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1M3 10h18M7 14.500h4", search: "M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M16 16l4.500 4.500", star: "m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z", swap: "M8 4v15M4.500 15.500 8 19l3.500-3.500M16 20V5M12.500 8.500 16 5l3.500 3.500", back: "M15 5l-7 7 7 7", x: "M6 6l12 12M18 6 6 18", pin: "M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21M12 12a2.500 2.500 0 1 0 0-5a2.500 2.500 0 0 0 0 5", fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", near: "m4 11 16-7-7 16-2-7z" };
+  const PATH = { clock: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 7.5V12l3 2", map: "M9 4 3 6.5v13L9 17l6 2.5 6-2.5V4l-6 2.5zM9 4v13M15 6.500v13", go: "M6 20a2 2 0 1 0 0-4a2 2 0 0 0 0 4M18 8a2 2 0 1 0 0-4a2 2 0 0 0 0 4M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7", bus: "M6 4h12a2 2 0 0 1 2 2v11H4V6a2 2 0 0 1 2-2M4 11h16M7 17v3M17 17v3M8 14h.01M16 14h.01", card: "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1M3 10h18M7 14.500h4", search: "M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M16 16l4.500 4.500", star: "m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z", swap: "M8 4v15M4.500 15.500 8 19l3.500-3.500M16 20V5M12.500 8.500 16 5l3.500 3.500", back: "M15 5l-7 7 7 7", x: "M6 6l12 12M18 6 6 18", pin: "M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21M12 12a2.500 2.500 0 1 0 0-5a2.500 2.500 0 0 0 0 5", fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", near: "m4 11 16-7-7 16-2-7z", home: "M4 11.500 12 5l8 6.500V19a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z", work: "M4 8h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1M9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18", more: "M6 12h.01M12 12h.01M18 12h.01", next: "m9 6 6 6-6 6" };
   const icon = (k, on) => { const s = document.createElementNS(SVG, "svg"), p = document.createElementNS(SVG, "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", on ? "i on" : "i"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", PATH[k]); s.append(p); return s; };
   function h(tag, a = {}, ...kids) {
     const e = document.createElement(tag);
@@ -60,6 +60,7 @@
   function toggleFav(p) { const on = isFav(p); S().favs = on ? S().favs.filter(k => place(k) !== p) : [...S().favs, N.places[p].key]; saved(Store.save(), on ? "Quitada de favoritas" : "Guardada en favoritas"); }
   function dayWarning(n) {
     if (n > E.LAST_DAY) return h("p", { class: "note warn" }, "Los horarios de los pueblos terminaron el " + long(E.LAST_DAY) + ". Hay que actualizar la app.");
+    if (N.eve(n)) return h("p", { class: "note warn" }, h("b", {}, n % 10000 === 1231 ? "Nochevieja: los buses acaban antes. " : "Nochebuena: los buses acaban antes. "), "Las líneas de Aucorsa se cortan aquí a las 20:00 (la 11, a las 20:15), como en 2025. Este año no está confirmado: ", ext("https://aucorsa.es/", "míralo en aucorsa.es"), ". En los pueblos también puede cambiar.");
     if (n % 10000 === 1224 || n % 10000 === 1231 || n % 10000 === 105 || E.ODD_DAYS.has(n)) return h("p", { class: "note warn" }, `El ${long(n)} es una fecha especial y el servicio puede cambiar. Confírmalo con Aucorsa o el Consorcio.`);
     if (E.HOLIDAYS.has(n)) return h("p", { class: "note warn" }, "Es festivo: se muestra el servicio de domingo.");
     return null;
@@ -95,7 +96,7 @@
         first.live ? (first.away !== null || first.occ !== null) && h("div", {}, first.away !== null && h("div", { class: "track", "aria-hidden": "true" }, Array.from({ length: Math.min(6, first.away + 2) }, (_, i) => [i > 0 && h("i"), h("span", { class: i === 0 ? "bus" : i === Math.min(6, first.away + 2) - 1 ? "me" : "" })])), h("p", { class: "gap" }, h("b", {}, [stopsAway(first.away), occ(first.occ)].filter(Boolean).join(" · ").replace(/^./, c => c.toUpperCase())))) : h("div", { class: "track", "aria-hidden": "true" }, [0, 1, 2, 3, 4, 5].map(i => [i > 0 && h("i"), h("span", { class: i === me ? "me" : "" })]))));
       const act = h("div", { class: "btns gap" }, h("button", { class: "b", id: "fav", "aria-pressed": String(isFav(ui.place)), onclick: () => { toggleFav(ui.place); render(); } }, isFav(ui.place) ? "★ Favorita" : "☆ Guardar"), h("button", { class: "b", onclick: () => showPlace(ui.place) }, "Ver en el mapa"));
       for (const a of Live.on ? Live.state.alerts : []) if (P.lines.some(i => a.lines.includes(i))) out.push(h("p", { class: "note warn gap" }, h("b", {}, a.title + ". "), a.body));
-      out.push(act, h("h2", {}, P.name)); const warn = dayWarning(n.day); if (warn) out.push(warn, h("p", { class: "gap" }));
+      out.push(act, spots(), h("h2", {}, P.name)); const warn = dayWarning(n.day); if (warn) out.push(warn, h("p", { class: "gap" }));
       if (today.length) out.push(h("ul", { class: "card list" }, today.map(r => row(r, ui.place))));
       if (later.length) out.push(h("h2", {}, today.length ? "Ya no pasan hoy" : "Próximo servicio"), h("ul", { class: "card list" }, later.map(r => row(r, ui.place))));
       out.push(h("div", { class: "card pad gap stack" }, h("label", {}, `Tardas ${S().walk} min andando a la parada`, h("input", { id: "walk", type: "range", min: 0, max: 45, value: S().walk, onchange: e => { S().walk = +e.target.value; Store.save(); render(); } }))), lastHome(n), about());
@@ -103,25 +104,29 @@
     },
     ir() {
       const n = now(), day = ui.pday && ui.pday >= n.day ? ui.pday : n.day, min = ui.pmin ?? (day === n.day ? n.min : 480);
-      const lab = x => x === null ? h("span", {}, "Elige una parada o un pueblo") : h("b", {}, nameOf(x)), pick = k => () => search(x => { ui[k] = x; render(true); });
-      const out = [h("h1", { class: "title" }, "Cómo ir"), h("div", { class: "card od" }, h("button", { class: "field", id: "p-from", "aria-label": "Origen", onclick: pick("from") }, h("i", { class: "dot" }), lab(ui.from)), h("button", { class: "field", id: "p-to", "aria-label": "Destino", onclick: pick("to") }, h("i", { class: "dot e" }), lab(ui.to)), h("button", { class: "ic", "aria-label": "Intercambiar origen y destino", onclick: () => { [ui.from, ui.to] = [ui.to, ui.from]; render(); } }, icon("swap"))),
+      const lab = (x, t) => x === null ? h("span", {}, t) : h("b", {}, nameOf(x)), pick = k => () => search(x => { if (x.here) return locate(me => { ui.from = me; }); ui[k] = x; render(true); }, false, k === "from" ? "Salir desde donde estás ahora" : null);
+      const out = [h("h1", { class: "title" }, h("span", {}, "Cómo ir"), Object.keys(SPOT).some(spotOf) && h("button", { id: "spot-edit", class: "ic", "aria-label": "Cambiar Casa y Trabajo", onclick: spotSheet }, icon("more"))), spots(), h("div", { class: "card od gap" }, h("button", { class: "field", id: "p-from", "aria-label": "Origen", onclick: pick("from") }, h("i", { class: "dot" }), lab(ui.from, locating ? "Buscando dónde estás…" : "¿Desde dónde?")), h("button", { class: "field", id: "p-to", "aria-label": "Destino", onclick: pick("to") }, h("i", { class: "dot e" }), lab(ui.to, "¿A dónde vas?")), h("button", { class: "ic", "aria-label": "Intercambiar origen y destino", onclick: () => { if (ui.from?.me) return toast("Tu ubicación solo puede ser el origen"); [ui.from, ui.to] = [ui.to, ui.from]; render(); } }, icon("swap"))),
         h("div", { class: "two gap" }, h("label", {}, "Día", h("input", { id: "p-day", type: "date", value: iso(day), min: iso(n.day), max: iso(E.LAST_DAY), onchange: e => { const v = fromIso(e.target.value); ui.pday = v && v >= n.day && v <= E.LAST_DAY ? v : null; render(); } })), h("label", {}, "Salir a partir de", h("input", { id: "p-time", type: "time", value: two(Math.floor(min / 60)) + ":" + two(min % 60), onchange: e => { const m = /^(\d\d):(\d\d)$/.exec(e.target.value); ui.pmin = m ? +m[1] * 60 + +m[2] : null; render(); } })))];
       if (ui.pmin !== null || ui.pday !== null) out.push(h("button", { class: "b x", onclick: () => { ui.pmin = ui.pday = null; render(); } }, "Salir ahora"));
       const w = dayWarning(day); if (w) out.push(w);
-      if (ui.from === null || ui.to === null) return [...out, h("h2", {}, "Prueba con"), h("ul", { class: "card list" }, [[{ town: town("Posadas") }, { place: N.places.findIndex(p => p.name === "Hospital Reina Sofía") }], [{ place: place("A456") }, { town: town("Villafranca de Córdoba") }], [{ place: HOME }, { town: town("Baena") }]].map(([a, b]) => h("li", {}, h("button", { class: "item", onclick: () => { ui.from = a; ui.to = b; render(true); } }, icon("go"), h("span", { class: "t" }, h("b", {}, nameOf(a)), h("small", {}, "a " + nameOf(b)))))))];
-      const A = stopsOf(ui.from), B = stopsOf(ui.to);
+      if (locating) return [...out, h("p", { class: "note gap" }, "Buscando dónde estás para elegir la mejor parada…")];
+      if (ui.from === null || ui.to === null) return [...out, h("h2", {}, "Por ejemplo"), h("ul", { class: "card list" }, [[{ town: town("Posadas") }, { place: N.places.findIndex(p => p.name === "Hospital Reina Sofía") }], [{ place: place("A456") }, { town: town("Villafranca de Córdoba") }], [{ place: HOME }, { town: town("Baena") }]].map(([a, b]) => h("li", {}, h("button", { class: "item", onclick: () => { ui.from = a; ui.to = b; render(true); } }, icon("go"), h("span", { class: "t" }, h("b", {}, nameOf(a)), h("small", {}, "a " + nameOf(b)))))))];
+      const src = ui.from.me ? N.reachable(ui.from.me) : null, A = src ? [...src.keys()] : stopsOf(ui.from), B = stopsOf(ui.to);
+      if (src && !src.size) return [...out, h("p", { class: "note gap" }, "No hay ninguna parada cerca de donde estás. Elige una como origen.")];
+      if (src && Date.now() - ui.from.me.t > 180000) out.push(h("button", { class: "b gap", onclick: () => locate(me => { ui.from = me; }) }, "Actualizar mi ubicación"));
       if (JSON.stringify(ui.from) === JSON.stringify(ui.to)) return [...out, h("p", { class: "note gap" }, "El origen y el destino son el mismo sitio.")];
-      const res = N.plan(A, B, day, Live.on && ui.pmin === null && day === n.day ? n.f : min), near = Math.min(...A.map(a => Math.min(...B.map(b => N.metres(N.stops[a], N.stops[b])))));
+      const res = N.plan(src ?? A, B, day, Live.on && ui.pmin === null && day === n.day ? n.f : min), near = Math.min(...(src ? [ui.from.me] : A.map(a => N.stops[a])).map(a => Math.min(...B.map(b => N.metres(a, N.stops[b])))));
       out.push(h("h2", {}, res.length ? "Opciones" : "Sin opciones"));
       if (near < 700) out.push(h("p", { class: "note" }, `Están muy cerca: unos ${Math.ceil(near / 60)} minutos andando.`), h("p", { class: "gap" }));
       if (!res.length) out.push(h("p", { class: "note" }, "A esa hora ya no hay combinación. "), day < E.LAST_DAY && h("button", { class: "b p gap", onclick: () => { ui.pday = E.addDays(day, 1); ui.pmin = 360; render(true); } }, "Ver mañana por la mañana"));
-      else out.push(h("ul", { class: "card list" }, res.map(j => h("li", {}, h("button", { class: "trip", onclick: () => tripSheet(j) }, h("div", { class: "row" }, h("span", { class: "num grow" }, `${hm(j.leave)} – ${j.legs.some(x => x.freq) ? "≈ " : ""}${hm(j.arr)}`), h("span", { class: "num" }, dur(j.arr - j.leave))), h("div", { class: "legs" }, strip(j)), j.legs[0].live && h("p", { class: "s" }, h("span", { class: "on-air" }, `La ${j.legs[0].line.id} pasa a las ${hm(j.legs[0].dep)}`)), h("small", {}, `${j.legs.length === 1 ? "Directo" : j.legs.length === 2 ? "1 transbordo" : "2 transbordos"} · ${j.approx ? "≈ " : ""}${eur(j.card)} con tarjeta · sube en ${N.stops[j.legs[0].from].name}`))))));
+      else out.push(h("ul", { class: "card list" }, res.map(j => h("li", {}, h("button", { class: "trip", onclick: () => tripSheet(j) }, h("div", { class: "row" }, h("span", { class: "num grow" }, `${hm(j.leave)} – ${j.legs.some(x => x.freq) ? "≈ " : ""}${hm(j.arr)}`), h("span", { class: "num" }, dur(j.arr - j.leave))), h("div", { class: "legs" }, strip(j)), j.legs[0].live && h("p", { class: "s" }, h("span", { class: "on-air" }, `La ${j.legs[0].line.id} pasa a las ${hm(j.legs[0].dep)}`)), h("small", {}, `${j.startWalk ? `Anda ${j.startWalk} min y sube en ${N.stops[j.legs[0].from].name}` : `Sube en ${N.stops[j.legs[0].from].name}`} · ${j.legs.length === 1 ? "directo" : j.legs.length === 2 ? "1 transbordo" : "2 transbordos"} · ${j.approx ? "≈ " : ""}${eur(j.card)} con tarjeta`))))));
       out.push(h("p", { class: "s gap" }, "Si una línea con frecuencia no tiene dato en directo, se cuenta la espera media. Precios con la tarjeta del Consorcio, consultados el 26/12/2026; pueden cambiar en 2027."));
       return out;
     },
     lineas() {
       if (ui.line !== null) return lineView(N.lines[ui.line]);
-      const g = (t, f) => [t && h("h2", {}, t), h("div", { class: "grid" }, N.lines.filter(f).map(l => h("button", { class: "tile", line: l, onclick: () => openLine(l.i) }, h("span", { class: "num" }, l.id), h("span", {}, l.long.replace(/^Córdoba – /, "")))))];
+      const n = now(), live = Live.on && Live.fresh(Live.clock() / 1000), run = new Map(); if (live) for (const b of Live.state.buses) run.set(b.line, (run.get(b.line) ?? 0) + 1);
+      const g = (t, f) => [t && h("h2", {}, t), h("ul", { class: "card list" }, N.lines.filter(f).map(l => { const k = run.get(l.i); return h("li", {}, h("button", { class: "item line", onclick: () => openLine(l.i) }, badge(l), h("span", { class: "t" }, h("b", {}, l.long.replace(/^Córdoba – /, "")), h("small", {}, service(l, n))), k ? h("span", { class: "r num" }, k, h("span", { class: "on-air" }, "en ruta")) : null, icon("next"))); }))];
       return [h("h1", { class: "title" }, "Líneas"), seg("net", [["A", "Ciudad · Aucorsa"], ["C", "Pueblos · Consorcio"]].map(([k, t]) => ({ id: "net-" + k, t, on: ui.net === k, go: () => { ui.net = k; render(true); } }))),
         ...(ui.net === "A" ? [...g("Urbanas", l => l.net === "A" && /^\d+$|^C2$/.test(l.id) && l.id !== "76"), ...g("Barrios y periferia", l => l.net === "A" && !(/^\d+$|^C2$/.test(l.id) && l.id !== "76")), h("p", { class: "s gap" }, "No están las líneas especiales del estadio, el aeropuerto, Torrecilla ni Las Quemadas. Consulta su servicio en ", ext("https://aucorsa.es/lineas/", "aucorsa.es"), ".")] : [h("p", { class: "gap" }), ...g(null, l => l.net === "C")])];
     },
@@ -144,16 +149,48 @@
     mapa() { return [h("h1", { class: "title" }, "Mapa"), h("p", { class: "note" }, "Toca una parada en el mapa para ver qué pasa por ella.")]; }
   };
   const ext = (u, t) => h("a", { href: u, target: "_blank", rel: "noopener noreferrer" }, t);
-  const town = n => DATA.towns.findIndex(t => t[0] === n), nameOf = x => x.town !== undefined ? DATA.towns[x.town][0] : N.places[x.place].name;
+  const town = n => DATA.towns.findIndex(t => t[0] === n), nameOf = x => x.me ? "Tu ubicación" : x.town !== undefined ? DATA.towns[x.town][0] : N.places[x.place].name;
   const stopsOf = x => x.town !== undefined ? DATA.stops.map((s, i) => s[4] === x.town ? i : -1).filter(i => i >= 0) : N.places[x.place].stops;
   const dur = m => { m = Math.round(m); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${two(m % 60)}`; };
   function strip(j) { const out = []; let t = j.leave; for (const x of j.legs) { if (x.dep - t >= 1) out.push(h("span", { class: "w", flex: x.dep - t }, x.dep - t > 14 ? `${Math.round(x.dep - t)}′` : "")); out.push(h("span", { class: "num", line: x.line, flex: Math.max(4, x.arr - x.dep) }, x.line.id)); t = x.arr; } if (j.arr - t >= 1) out.push(h("span", { class: "w", flex: j.arr - t })); return out; }
+  // Resumen del servicio de hoy de una línea, para la lista.
+  function service(l, n) {
+    if (l.net === "C") { const t = [0, 1].flatMap(d => consDir(l, d, n.day).map(x => x.start)).filter(t => t >= n.min).sort((a, b) => a - b)[0]; return t === undefined ? "Hoy no hay más salidas" : `Próxima salida a las ${hm(t)}`; }
+    const s = [0, 1].map(d => N.sched(l, d, n.day)).filter(Boolean); if (!s.length) return "Hoy no circula";
+    if (s[0].f) { const a = Math.min(...s.map(x => x.f[0])), b = Math.max(...s.map(x => x.f[1])), f = n.min < N.NOON ? s[0].f[2] : s[0].f[3]; return n.min < a ? `Empieza a las ${hm(a)}` : n.min > b ? "Ya no salen más hoy" : `Cada ${f} min · hasta ${hm(b)}`; }
+    const t = s.flatMap(x => x.t.filter(t => N.usable(t[1], n.day) && t[0] >= n.min).map(t => t[0])).sort((a, b) => a - b)[0]; return t === undefined ? "Hoy no hay más salidas" : `Próxima salida a las ${hm(t)}`;
+  }
+  // Casa y Trabajo: un toque busca dónde estás y calcula cómo llegar. Se guardan solo en el móvil.
+  const SPOT = { casa: ["Casa", "home"], trabajo: ["Trabajo", "work"] };
+  let locating = false, ask = 0;
+  const spotOf = k => { const v = S().spots[k]; if (!v) return null; if (v.startsWith("T:")) { const t = town(v.slice(2)); return t < 0 ? null : { town: t }; } const p = place(v); return p === undefined ? null : { place: p }; };
+  function spots() {
+    return h("div", { class: "spots gap" }, Object.entries(SPOT).map(([k, [t, ic]]) => { const x = spotOf(k); return h("button", { id: "spot-" + k, class: x ? "spot" : "spot off", "aria-label": x ? `Cómo ir a ${t}: ${nameOf(x)}` : `Añadir ${t}`, onclick: () => x ? goSpot(x) : setSpot(k, true) }, icon(ic), h("span", { class: "t" }, h("b", {}, t), h("small", { class: "one" }, x ? nameOf(x) : "Añadir"))); }));
+  }
+  function setSpot(k, then) {
+    const save = x => { S().spots[k] = x.town !== undefined ? "T:" + DATA.towns[x.town][0] : N.places[x.place].key; saved(Store.save(), `${SPOT[k][0]}: ${nameOf(x)}`); if (then) goSpot(x); else { render(); spotSheet(); } };
+    search(x => { if (!x.here) return save(x); getFix(g => { const p = [...N.places.keys()].map(i => [i, N.metres(g, N.places[i])]).sort((a, b) => a[1] - b[1])[0]; if (p[1] > 2500) return toast("No hay paradas cerca de donde estás"); save({ place: p[0] }); }, noGps); }, false, "Usar la parada más cercana", `¿Qué parada usas para ${k === "casa" ? "casa" : "el trabajo"}?`);
+  }
+  function goSpot(x) {
+    ui.to = x; ui.pday = ui.pmin = null; ui.view = "ir"; const p = ui.place;
+    locate(me => { ui.from = me; }, () => { ui.from = { place: p }; toast(`No tengo tu ubicación: salgo desde ${N.places[p].name}`); });
+  }
+  function getFix(ok, no) { if (!navigator.geolocation) return no(); try { navigator.geolocation.getCurrentPosition(g => ok({ lat: g.coords.latitude, lon: g.coords.longitude }), no, { enableHighAccuracy: true, timeout: 9000, maximumAge: 30000 }); } catch { no(); } }
+  // Pone tu ubicación como origen. Si mientras tanto eliges otra cosa, no la pisa.
+  function locate(use, no) {
+    const id = ++ask, end = f => (...a) => { if (id !== ask || !locating) return; locating = false; f(...a); render(ui.view === "ir"); };
+    locating = true; ui.from = null; render(true);
+    getFix(end(g => N.reachable(g).size ? use({ me: { ...g, t: Date.now() } }) : no ? no() : toast("No hay paradas cerca de donde estás")), end(e => no ? no(e) : noGps(e)));
+  }
+  function spotSheet() {
+    again = null; sheet("Tus sitios", "Se guardan solo en este móvil", h("ul", { class: "card list" }, Object.entries(SPOT).map(([k, [t, ic]]) => { const x = spotOf(k); return h("li", {}, h("div", { class: "item" }, icon(ic), h("span", { class: "t" }, h("b", {}, t), h("small", {}, x ? nameOf(x) : "Sin elegir")), h("button", { class: "b x", onclick: () => { shut($("sheet")); setSpot(k); } }, x ? "Cambiar" : "Añadir"), x && h("button", { class: "ic", "aria-label": `Quitar ${t}`, onclick: () => { S().spots[k] = null; Store.save(); render(); spotSheet(); } }, icon("x")))); })));
+  }
   function lastHome(n) {
     const i = S().home ? town(S().home) : -1, sel = h("label", {}, "Tu pueblo", h("select", { id: "home", onchange: e => { S().home = e.target.value === "" ? null : DATA.towns[+e.target.value][0]; Store.save(); render(); } }, h("option", { value: "" }, "Elige dónde vives"), [...DATA.towns.keys()].filter(t => t !== CORDOBA).sort((a, b) => DATA.towns[a][0].localeCompare(DATA.towns[b][0], "es")).map(t => h("option", { value: t, selected: t === i }, DATA.towns[t][0]))));
     let txt = null; if (i >= 0 && i !== CORDOBA) { const l = E.plan(CORDOBA, i, n.day).list.at(-1); txt = !l ? `Hoy no hay autobús del Consorcio de Córdoba a ${S().home}.` : l.dep >= n.min ? `El último de hoy sale de la estación a las ${hm(l.dep)}: quedan ${dur(l.dep - n.min)}.` : `El último de hoy salió a las ${hm(l.dep)}.`; }
     return h("div", {}, h("h2", {}, "Última vuelta a casa"), h("div", { class: "card pad stack" }, txt && h("p", {}, h("b", {}, txt)), sel));
   }
-  const about = () => h("div", { class: "s gap stack" }, h("p", {}, Live.on ? "Aucorsa va en directo: posición, llegadas y ocupación que publica la empresa. Los autobuses de los pueblos usan el horario, porque el Consorcio no publica dónde están." : "Son horarios previstos, no la posición real del autobús. «≈» indica una hora calculada para tu parada."), h("p", {}, "Consorcio: información proporcionada por el Portal de Datos Abiertos de la Red de Consorcios de Transporte de Andalucía. Aucorsa: datos de Aucorsa vía el Punto de Acceso Nacional, tratados por esta app, y horarios de aucorsa.es del 26/12/2026. ", ext("https://www.transportes.gob.es/", "Powered by MITRAMS"), "."), Live.on && h("p", {}, h("a", { href: "medir.html" }, "Comprobar la precisión del directo")), h("p", {}, "Aucorsiva es una app independiente y sin ánimo de lucro, sin relación con Aucorsa, el Consorcio, la Junta ni el Ministerio."));
+  const about = () => h("details", { class: "card pad gap s about" }, h("summary", {}, "Sobre los datos"), h("div", { class: "stack" }, h("p", {}, Live.on ? "Aucorsa va en directo: posición, llegadas y ocupación que publica la empresa. Los autobuses de los pueblos usan el horario, porque el Consorcio no publica dónde están." : "Son horarios previstos, no la posición real del autobús. «≈» indica una hora calculada para tu parada."), h("p", {}, "Consorcio: información proporcionada por el Portal de Datos Abiertos de la Red de Consorcios de Transporte de Andalucía. Aucorsa: datos de Aucorsa vía el Punto de Acceso Nacional, tratados por esta app, y horarios de aucorsa.es del 26/12/2026. ", ext("https://www.transportes.gob.es/", "Powered by MITRAMS"), "."), Live.on && h("p", {}, h("a", { href: "medir.html" }, "Comprobar la precisión del directo")), h("p", {}, "Aucorsiva es una app independiente y sin ánimo de lucro, sin relación con Aucorsa, el Consorcio, la Junta ni el Ministerio.")));
 
   const consDir = (l, dir, n) => E.dayTrips(n).filter(t => DATA.patterns[t.p][0] === l.route && DATA.patterns[t.p][1] === dir).sort((a, b) => a.start - b.start).filter((t, i, a) => !a.slice(0, i).some(o => o.start === t.start && E.destStop(o.p) === E.destStop(t.p)));
   function lineView(l) {
@@ -169,7 +206,7 @@
       else { out.push(h("h2", {}, "Salidas")); d.sched.forEach((s, i) => out.push(h("div", { class: i ? "card pad gap" : "card pad" }, h("p", {}, h("b", {}, names[i] + (i === dt ? " (hoy)" : ""))), s ? h("div", { class: "times num gap", line: l }, s.t.map((t, k) => h("span", { class: i === dt && t[0] < n.min ? "past" : i === dt && s.t.findIndex(q => q[0] >= n.min) === k ? "next" : "" }, hm(t[0]) + (t[1] ? "*".repeat(1 + Object.keys(l.notes).filter(Boolean).indexOf(t[1])) : "")))) : h("p", { class: "s" }, "Sin servicio"))));
         const keys = Object.keys(l.notes).filter(Boolean).filter(k => d.sched.some(s => s?.t.some(t => t[1] === k))); if (keys.length) out.push(h("ul", { class: "s gap" }, keys.map(k => h("li", {}, "*".repeat(1 + Object.keys(l.notes).filter(Boolean).indexOf(k)) + " " + l.notes[k])))); }
       if (l.notes[""]) out.push(h("p", { class: "note gap" }, l.notes[""]));
-      out.push(h("p", { class: "gap" }, ext(`https://aucorsa.es/linea/${l.id.toLowerCase()}/`, "Ver tiempo real en la web de Aucorsa")));
+      out.push(h("p", { class: "s gap" }, ext(`https://aucorsa.es/linea/${l.id.toLowerCase()}/`, "Ver esta línea en la web de Aucorsa")));
       stops = d.stops.map((s, i) => [s, d.off[i] ? `+${d.off[i]} min` : ""]);
     } else {
       const ld = ui.lday && ui.lday >= day ? ui.lday : day; list = consDir(l, ui.dir, ld);
@@ -203,7 +240,7 @@
     const lv = r.live ? Live.at(r.stop, l.i, r.dir).filter(a => a.t > Live.clock() / 1000 - 20) : [];
     if (lv.length) body = [h("ul", { class: "card list" }, lv.map(a => h("li", {}, h("button", { class: "item", disabled: !a.bus, onclick: () => busSheet(a.trip) }, badge(l), h("span", { class: "t" }, h("b", {}, "Llega a las " + hm(epochMin(a.t))), h("small", {}, a.bus ? [stopsAway(a.away), occ(a.occ)].filter(Boolean).join(" · ") : "Todavía no ha salido")), h("span", { class: "r num" }, Math.max(0, Math.floor((a.t - Live.clock() / 1000) / 60 + .15)), h("i", {}, "min")))))), body];
     again = r.live ? () => rowSheet(r, p) : null;
-    sheet(`${l.id} a ${r.dest}`, N.stops[r.stop].name + (N.stops[r.stop].code ? ` · parada ${N.stops[r.stop].code}` : ""), body, h("div", { class: "btns" }, h("button", { class: "b p", onclick: () => { shut($("sheet")); openLine(l.i, r.dir); } }, "Ver la línea"), h("button", { class: "b", onclick: () => { shut($("sheet")); showPlace(p); } }, "En el mapa")), h("p", {}, ext(`https://aucorsa.es/linea/${l.id.toLowerCase()}/`, "Tiempo real en la web de Aucorsa")), h("div", { class: "card pad" }, stopList(l, d.stops.slice(r.i).map((x, k) => [x, k ? `+${d.off[r.i + k] - d.off[r.i]} min` : ""]))));
+    sheet(`${l.id} a ${r.dest}`, N.stops[r.stop].name + (N.stops[r.stop].code ? ` · parada ${N.stops[r.stop].code}` : ""), body, h("div", { class: "btns" }, h("button", { class: "b p", onclick: () => { shut($("sheet")); openLine(l.i, r.dir); } }, "Ver la línea"), h("button", { class: "b", onclick: () => { shut($("sheet")); showPlace(p); } }, "En el mapa")), h("p", { class: "s" }, ext(`https://aucorsa.es/linea/${l.id.toLowerCase()}/`, "Ver en la web de Aucorsa")), h("div", { class: "card pad" }, stopList(l, d.stops.slice(r.i).map((x, k) => [x, k ? `+${d.off[r.i + k] - d.off[r.i]} min` : ""]))));
   }
   function placeSheet(p) {
     const n = now(), P = N.places[p], b = N.board(p, n.day, Live.on ? n.f : n.min), fav = h("button", { class: "b", onclick: () => { toggleFav(p); fav.textContent = isFav(p) ? "★ Favorita" : "☆ Guardar"; } }, isFav(p) ? "★ Favorita" : "☆ Guardar");
@@ -230,12 +267,13 @@
     } }, trip && h("div", { class: "two" }, h("label", {}, "Desde", sel("f1", "from")), h("label", {}, "Hasta", sel("f2", "to"))), h("label", {}, trip ? "Importe cobrado (€)" : "Importe (€)", h("input", { id: "f-amt", inputmode: "decimal", autocomplete: "off", maxlength: 6, placeholder: "12,50", value: d.amt ?? (trip ? (pr.card / 100).toFixed(2).replace(".", ",") : ""), oninput: e => { d.amt = e.target.value; } })), trip && h("p", { class: "s" }, "Precio de 2026. Si la máquina te cobra otra cantidad, cámbiala aquí."), h("p", { id: "f-err", role: "alert" }), h("div", { class: "btns" }, h("button", { class: "b p", type: "submit" }, "Guardar"))));
   }
 
-  function search(cb, withLines) {
+  function search(cb, withLines, here, title) {
     const d = $("search"), res = h("div", { class: "res" }), inp = h("input", { id: "q", type: "search", placeholder: withLines ? "Parada, número, línea o pueblo" : "Parada, número o pueblo", autocomplete: "off", autocorrect: "off", spellcheck: "false", "aria-label": "Buscar", oninput: () => fill(inp.value) });
     const pick = x => () => { if (closing.has(d)) return; shut(d); cb(x); };
     const pItem = p => h("li", {}, h("button", { class: "item", onclick: pick({ place: p }) }, icon("pin"), h("span", { class: "t" }, h("b", {}, N.places[p].name), h("small", {}, [N.places[p].area === "Córdoba" ? "" : N.places[p].area, "líneas " + N.places[p].lines.map(i => N.lines[i].id).join(", ")].filter(Boolean).join(" · ")))));
     function fill(q) {
       const k = N.norm(q), words = q.split(/\s+/).map(N.norm).filter(Boolean), num = /^\d+$/.test(q.trim()) ? q.trim() : null, out = [];
+      if (!k && here) out.push(h("ul", { class: "card list gap" }, h("li", {}, h("button", { class: "item", id: "q-here", onclick: pick({ here: true }) }, icon("near"), h("span", { class: "t" }, h("b", {}, "Tu ubicación"), h("small", {}, here))))));
       if (!k) { const f = favs(), s = f.length ? f : [HOME, place("A456"), place("A64")]; out.push(h("h2", {}, f.length ? "Tus favoritas" : "Muy usadas"), h("ul", { class: "card list" }, s.map(pItem))); if (withLines) { res.replaceChildren(...out); return; } }
       if (withLines && k) { const l = N.lines.filter(l => N.norm(l.id).startsWith(k) || N.norm(l.id).replace("m", "").startsWith(k) || k.length > 2 && N.norm(l.long).includes(k)).slice(0, 8); if (l.length) out.push(h("h2", {}, "Líneas"), h("ul", { class: "card list" }, l.map(x => h("li", {}, h("button", { class: "item", onclick: pick({ line: x.i }) }, badge(x), h("span", { class: "t" }, h("b", {}, x.long))))))); }
       const t = [...DATA.towns.keys()].filter(t => t !== CORDOBA && N.norm(DATA.towns[t][0]).includes(k)).slice(0, k ? 8 : 40);
@@ -245,7 +283,7 @@
       if (!out.length) out.push(h("p", { class: "note gap" }, `Nada coincide con «${q.slice(0, 40)}». Prueba con la calle o el número de la parada.`));
       res.replaceChildren(...out); res.scrollTop = 0;
     }
-    d.replaceChildren(h("div", { class: "sbar" }, inp, h("button", { class: "b x", onclick: () => shut(d) }, "Cancelar")), res); fill(""); reveal(d); inp.focus();
+    d.replaceChildren(title && h("p", { class: "sq" }, h("b", {}, title)) || "", h("div", { class: "sbar" }, inp, h("button", { class: "b x", onclick: () => shut(d) }, "Cancelar")), res); fill(""); reveal(d); inp.focus();
   }
   const noGps = e => toast(!Live.on ? "La ubicación funciona en la app instalada, no en esta vista previa." : e?.code === 1 ? "No tengo permiso para ver tu ubicación. Actívalo en los ajustes del móvil." : "No he podido encontrar tu ubicación. Prueba otra vez."); 
   function nearMe() {
@@ -277,7 +315,7 @@
   function soften() {
     if (finger || $("search").open) return;
     if ($("sheet").open) { if (again) { redo = true; const all = () => [...$("sheet").querySelectorAll("button,a,h2")], k = all().indexOf(document.activeElement); again(); redo = false; if (k >= 0) all()[k]?.focus({ preventScroll: true }); } return; }
-    if (!["salidas", "ir"].includes(ui.view) || ["SELECT", "INPUT"].includes(document.activeElement?.tagName)) return;
+    if (!["salidas", "ir"].includes(ui.view) && !(ui.view === "lineas" && ui.line === null) || locating || ["SELECT", "INPUT"].includes(document.activeElement?.tagName)) return;
     const v = $("view"), kids = views[ui.view]().flat().filter(Boolean), old = [...v.children], id = document.activeElement?.id, num = v.querySelector(".hero .big")?.textContent;
     if (kids.length !== old.length) { const y = v.scrollTop, x = v.querySelector(".chips")?.scrollLeft ?? 0; v.replaceChildren(...kids); v.scrollTop = y; if (v.querySelector(".chips")) v.querySelector(".chips").scrollLeft = x; }
     else kids.forEach((k, i) => { if (old[i].id !== "pill" && !old[i].isEqualNode(k)) old[i].replaceWith(k); });
@@ -286,7 +324,7 @@
   }
   function showPlace(p) { const net = N.places[p].lines.some(i => N.lines[i].net === "A") ? "A" : "C"; ui.mnet = net; ui.mline = null; go("mapa"); BusMap.set({ net, line: null }); BusMap.focus(p); }
   function openLine(i, dir = 0) { ui.line = i; ui.dir = dir; ui.net = N.lines[i].net; go("lineas"); }
-  function go(v) { ui.view = v; ui.wipe = false; render(true); }
+  function go(v) { ui.view = v; ui.wipe = false; locating = false; render(true); }
   const TABS = { salidas: ["Salidas", "clock"], mapa: ["Mapa", "map"], ir: ["Cómo ir", "go"], lineas: ["Líneas", "bus"], tarjeta: ["Tarjeta", "card"] };
   function render(top) {
     const v = $("view"), f = document.activeElement?.id, y = top === true ? 0 : v.scrollTop, cl = v.querySelector(".chips")?.scrollLeft ?? 0; document.body.dataset.view = ui.view;

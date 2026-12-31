@@ -78,12 +78,14 @@ else {
     $("state").textContent = `${count} instantáneas guardadas`; setTimeout(tick, 9000);
   }
   async function analyse() {
-    const all = (await ask(st("readonly").getAll())).slice(446), run = m => { Live.mix = m; const o = Lab.replay(all).out; Live.mix = .6; return new Map(o.map(x => [x.trip + "|" + x.i + "|" + x.now, x])); }, A = run(0), W = [.3, .6, .8].map(run), L = [`${Math.round((all.at(-1).n - all[0].n) / 60)} min nuevos, ${A.size} previsiones`];
-    const show = (t, k) => { const v = [A, ...W].map(m => k.map(x => m.get(x)).map(x => Math.abs(x.cur - x.real))); L.push(`${t} n=${k.length} · ` + v.map((a, i) => `${["antes", "0.3", "0.6", "0.8"][i]} ${Math.round(Lab.med(a))}s 2m${Math.round(a.filter(x => x <= 120).length / a.length * 100)} p80=${Math.round(Lab.q(a, .8))}`).join(" | ")); };
-    const keys = [...A.keys()].filter(k => W.every(m => m.has(k))), w = k => A.get(k).cur - A.get(k).now;
-    for (const [a, b] of Lab.BANDS) { const k = keys.filter(x => w(x) >= a && w(x) < b); if (k.length > 20) show(`${a / 60}-${b / 60} min`, k); }
-    for (const z of Net.lines) { const k = keys.filter(x => A.get(x).line === z.i && w(x) >= 120 && w(x) < 1200); if (k.length > 40) show("línea " + z.id, k); }
-    $("raw").textContent = L.join("\n");
+    const all = await ask(st("readonly").getAll()), T0 = Date.UTC(2026, 11, 30) / 1000, sun = all.filter(x => x.n < T0), day = all.filter(x => x.n > T0); Live.mix = 0;
+    const A = Lab.replay(sun).seg, R = Lab.replay(day), lo = day[0].n, hi = day.at(-1).n, cut = lo + (hi - lo) * .5, L = [`domingo ${sun.length}, hoy ${day.length} (${Math.round((hi - lo) / 60)} min), previsiones ${R.out.length}, autobuses ${new Set(R.out.map(x => x.trip)).size}`];
+    const pred = (x, S, D, from) => { let t = x.ts, c = 0, n = 0; for (let j = Math.max(1, x.next); j <= x.i; j++) { const plan = x.p.t[j] - x.p.t[j - 1], k = x.p.stops[j - 1] + ">" + x.p.stops[j] + "|" + x.p.line, l = [...(S ? A.get(k) ?? [] : []), ...(D ? (R.seg.get(k) ?? []).filter(z => z[2] !== x.trip && z[0] < from) : [])], f = j === x.next ? x.frac : 1; n++; if (l.length) { t += f * (Lab.med(l.map(z => z[1])) * l.length + plan * .7) / (l.length + .7); c++; } else t += f * plan; } return [t, c / n]; };
+    const V = { antes: x => x.cur }; for (const [n, S, D] of [["dom", 1, 0], ["hoy", 0, 1], ["ambos", 1, 1]]) for (const w of [.3, .6, .8]) V[n + w] = x => { const c = x["_" + n] ??= pred(x, S, D, cut); return x.cur + w * c[1] * (c[0] - x.cur); };
+    const show = (t, l, ks) => L.push(`${t} n=${l.length} · ` + ks.map(k => { const e = l.map(x => V[k](x) - x.real), a = e.map(Math.abs); return `${k} ${Math.round(Lab.med(a))}(${Math.round(Lab.med(e))}) p80=${Math.round(Lab.q(a, .8))}`; }).join(" | "));
+    for (const [name, set, ks] of [["TODO HOY", R.out, ["antes", "dom0.3", "dom0.6", "dom0.8"]], ["SEGUNDA MITAD", R.out.filter(x => x.now >= cut), Object.keys(V)]]) { L.push("== " + name); for (const [a, b] of Lab.BANDS) { const l = set.filter(x => x.cur - x.now >= a && x.cur - x.now < b); if (l.length > 30) show(`${a / 60}-${b / 60}`, l, ks); } }
+    for (const z of Net.lines) { const l = R.out.filter(x => x.line === z.i && x.cur - x.now >= 120 && x.cur - x.now < 1200); if (l.length > 40) show("línea " + z.id + " (" + z.i + ")", l, ["antes", "dom0.6"]); }
+    const both = new Map(); for (const m of [A, R.seg]) for (const [k, l] of m) both.set(k, [...(both.get(k) ?? []), ...l]); L.push("TABLA AMBOS", Lab.table({ seg: both })); $("raw").textContent = L.join("\n");
   }
   $("go").onclick = analyse;
   const o = indexedDB.open("lab", 1); o.onupgradeneeded = () => o.result.createObjectStore("s", { autoIncrement: true }); o.onsuccess = async () => { db = o.result; count = await ask(st("readonly").count()); tick(); };
